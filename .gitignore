@@ -1,0 +1,13 @@
+# Node.js
+relay-server/node_modules/
+
+# Windows build artifacts
+windows/build/
+
+# Android Gradle & build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml

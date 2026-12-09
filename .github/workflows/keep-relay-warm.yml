@@ -1,0 +1,23 @@
+name: Keep Render Free Relay Warm
+
+on:
+  schedule:
+    # Ping every 14 minutes to help prevent Render free-tier 15-min spin-down
+    - cron: "*/14 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping-relay:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Relay /health if PULSEKEY_RELAY_HEALTH_URL is set
+        env:
+          RELAY_HEALTH_URL: ${{ vars.PULSEKEY_RELAY_HEALTH_URL }}
+        run: |
+          if [ -z "$RELAY_HEALTH_URL" ]; then
+            echo "PULSEKEY_RELAY_HEALTH_URL repo variable not set yet; skipping."
+            exit 0
+          fi
+          echo "Pinging $RELAY_HEALTH_URL ..."
+          curl -fsS --max-time 30 "$RELAY_HEALTH_URL"
+          echo ""

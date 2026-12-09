@@ -1,0 +1,17 @@
+{
+  "name": "pulsekey-relay-server",
+  "version": "1.0.0",
+  "description": "Zero-knowledge WebSocket + HTTP blind relay for PulseKey remote biometric laptop unlock",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
