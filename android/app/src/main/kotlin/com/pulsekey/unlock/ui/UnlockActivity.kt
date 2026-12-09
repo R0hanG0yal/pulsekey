@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -292,7 +293,7 @@ class UnlockActivity : FragmentActivity() {
                 )
                 val info = BiometricPrompt.PromptInfo.Builder()
                     .setTitle(challenge.pcName)
-                    .setSubtitle("Trying to unlock • ${challenge.reason} (${challenge.viaTransport})")
+                    .setSubtitle("Trying to unlock · ${challenge.reason} (${challenge.viaTransport})")
                     .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
                     .setNegativeButtonText("Cancel")
                     .build()
@@ -304,7 +305,7 @@ class UnlockActivity : FragmentActivity() {
         } else {
             val info = BiometricPrompt.PromptInfo.Builder()
                 .setTitle(challenge.pcName)
-                .setSubtitle("Trying to unlock • ${challenge.reason} (${challenge.viaTransport})")
+                .setSubtitle("Trying to unlock · ${challenge.reason} (${challenge.viaTransport})")
                 .setAllowedAuthenticators(
                     BiometricManager.Authenticators.BIOMETRIC_STRONG or
                         BiometricManager.Authenticators.BIOMETRIC_WEAK or
@@ -462,9 +463,9 @@ private fun UnlockScreen(
                                 .border(1.dp, c.border, RoundedCornerShape(99.dp))
                                 .padding(horizontal = 12.dp, vertical = 4.dp)
                         ) {
-                            val acct = if (challenge.username.isNotBlank()) " • ${challenge.username}" else ""
+                            val acct = if (challenge.username.isNotBlank()) " · ${challenge.username}" else ""
                             Text(
-                                text = "${challenge.reason} • ${challenge.viaTransport}$acct • ${secondsLeft}s",
+                                text = "${challenge.reason} · ${challenge.viaTransport}$acct · ${secondsLeft}s",
                                 fontSize = 11.5.sp,
                                 color = c.textMuted
                             )
@@ -476,42 +477,37 @@ private fun UnlockScreen(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(112.dp)
+                            .size(124.dp)
                             .clickable(enabled = !completed && challenge != null) { onScanClick() }
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(104.dp)
+                                .size(120.dp)
                                 .scale(if (completed) 1f else pulseScale)
                                 .clip(CircleShape)
-                                .background(
-                                    if (completed) c.green.copy(alpha = 0.14f)
-                                    else c.textPrimary.copy(alpha = 0.06f)
-                                )
+                                .border(1.dp, if (completed) c.green.copy(alpha = 0.45f) else c.border, CircleShape)
                         )
                         Box(
                             modifier = Modifier
-                                .size(82.dp)
+                                .size(86.dp)
                                 .clip(CircleShape)
-                                .background(c.surface2)
-                                .border(
-                                    1.5.dp,
-                                    if (completed) c.green else c.borderStrong,
-                                    CircleShape
+                                .background(
+                                    if (completed) Brush.verticalGradient(listOf(c.green, c.green))
+                                    else Brush.verticalGradient(listOf(c.champagneTop, c.champagneBottom))
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Fingerprint,
                                 contentDescription = "Fingerprint",
-                                tint = if (completed) c.green else c.textPrimary,
-                                modifier = Modifier.size(44.dp)
+                                tint = if (completed) Color.White else c.orbIconTint,
+                                modifier = Modifier.size(42.dp)
                             )
                         }
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .padding(4.dp)
+                                .padding(6.dp)
                                 .size(30.dp)
                                 .clip(CircleShape)
                                 .background(c.surface)

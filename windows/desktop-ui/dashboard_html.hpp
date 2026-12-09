@@ -10,35 +10,37 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
 <title>PulseKey — Biometric Laptop Guard</title>
 <style>
   :root, [data-theme="dark"] {
-    --bg: #09090b;
-    --sidebar: #0d0d10;
-    --surface: #141417;
-    --surface2: #1b1b20;
-    --surface3: #232329;
+    --bg: #0a0a0b;
+    --sidebar: #0e0e10;
+    --surface: #141416;
+    --surface2: #1c1c20;
+    --surface3: #252529;
     --border: rgba(255, 255, 255, 0.08);
     --border-strong: rgba(255, 255, 255, 0.14);
     --text: #f5f5f7;
     --muted: #8e8e93;
     --dim: #636366;
-    --pri-bg: #ffffff;
-    --pri-fg: #09090b;
-    --sec-bg: #1e1e24;
+    --pri-bg: #f5f5f7;
+    --pri-fg: #0a0a0b;
+    --sec-bg: #1c1c20;
     --sec-fg: #f5f5f7;
+    --orb-grad: linear-gradient(180deg, #e7e2d8 0%, #b9b2a5 100%);
+    --orb-fg: #141416;
     --switch-off: #2c2c34;
-    --switch-on: #ffffff;
-    --knob-off: #ffffff;
-    --knob-on: #09090b;
+    --switch-on: #f5f5f7;
+    --knob-off: #f5f5f7;
+    --knob-on: #0a0a0b;
     --ok: #30d158;
     --warn: #ffd60a;
     --err: #ff453a;
-    --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
   }
   [data-theme="light"] {
     --bg: #f2f2f7;
     --sidebar: #f7f7fa;
     --surface: #ffffff;
-    --surface2: #f2f2f7;
-    --surface3: #e5e5ea;
+    --surface2: #ebebf0;
+    --surface3: #e0e0e6;
     --border: rgba(0, 0, 0, 0.07);
     --border-strong: rgba(0, 0, 0, 0.13);
     --text: #111114;
@@ -46,8 +48,10 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
     --dim: #8e8e93;
     --pri-bg: #111114;
     --pri-fg: #ffffff;
-    --sec-bg: #ebebf0;
+    --sec-bg: #e5e5ea;
     --sec-fg: #111114;
+    --orb-grad: linear-gradient(180deg, #2a2a2f 0%, #111114 100%);
+    --orb-fg: #f5f5f7;
     --switch-off: #d1d1d6;
     --switch-on: #111114;
     --knob-off: #ffffff;
@@ -69,14 +73,11 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
     transition: background .2s ease, color .2s ease;
   }
 
-  .app {
-    display: flex;
-    min-height: 100vh;
-  }
+  .app { display: flex; min-height: 100vh; }
 
-  /* Left macOS Sidebar */
+  /* Left Sidebar */
   .sidebar {
-    width: 272px;
+    width: 274px;
     flex-shrink: 0;
     background: var(--sidebar);
     border-right: 1px solid var(--border);
@@ -92,32 +93,26 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
     justify-content: space-between;
     padding: 2px 4px;
   }
-  .brand-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
+  .brand-left { display: flex; align-items: center; gap: 10px; }
   .brand-mark {
     width: 34px;
     height: 34px;
     border-radius: 10px;
-    background: var(--surface2);
+    background: #000000;
     border: 1px solid var(--border-strong);
     display: grid;
     place-items: center;
-    color: var(--text);
+    color: #e7e2d8;
+    flex-shrink: 0;
   }
   .brand-name {
-    font-size: 20px;
+    font-size: 19px;
     font-weight: 700;
     letter-spacing: -0.02em;
-    font-family: Georgia, "New York", "Times New Roman", serif;
-    font-style: italic;
   }
   .conn-badge {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
     padding: 4px 10px;
     border-radius: 999px;
     background: var(--surface2);
@@ -127,65 +122,50 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
     color: var(--text);
   }
 
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex-shrink: 0; }
-  .dot.ok { background: var(--ok); }
-  .dot.warn { background: var(--warn); }
-  .dot.err { background: var(--err); }
-
-  /* Paired Phone Sidebar Card */
+  /* Paired Phone Sidebar Widget */
   .phone-card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 13px;
+    border-radius: 18px;
+    padding: 14px;
     box-shadow: var(--shadow);
   }
-  .phone-top {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .phone-icon {
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-    background: var(--surface2);
-    border: 1px solid var(--border);
+  .phone-top { display: flex; align-items: center; gap: 11px; }
+  .phone-orb {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--orb-grad);
+    color: var(--orb-fg);
     display: grid;
     place-items: center;
-    color: var(--text);
     flex-shrink: 0;
   }
   .phone-title {
-    font-size: 13.5px;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 650;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .phone-sub {
-    font-size: 11.5px;
-    color: var(--muted);
-    margin-top: 1px;
-  }
-  .mini-tags {
-    display: flex;
-    gap: 6px;
-    margin-top: 10px;
-    flex-wrap: wrap;
-  }
-  .mini-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px 8px;
-    border-radius: 8px;
+  .phone-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .seg-tags {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin-top: 12px;
     background: var(--surface2);
     border: 1px solid var(--border);
-    font-size: 11px;
-    font-weight: 500;
-    color: var(--muted);
+    border-radius: 10px;
+    overflow: hidden;
   }
+  .seg-tag {
+    padding: 6px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    text-align: center;
+  }
+  .seg-tag:first-child { border-right: 1px solid var(--border); }
   .mini-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -196,7 +176,7 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
     border: 1px solid var(--border);
     background: var(--surface2);
     color: var(--text);
-    border-radius: 10px;
+    border-radius: 999px;
     padding: 7px 6px;
     font-size: 11.5px;
     font-weight: 600;
@@ -204,19 +184,13 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 5px;
     transition: background .12s, transform .08s;
   }
   .mini-btn:hover { background: var(--surface3); }
   .mini-btn:active { transform: scale(0.97); }
 
   /* Sidebar Navigation */
-  .nav-list {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    margin-top: 2px;
-  }
+  .nav-list { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
   .nav-item {
     width: 100%;
     border: 1px solid transparent;
@@ -244,7 +218,7 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
   .nav-badge {
     font-size: 11px;
     font-weight: 600;
-    padding: 2px 7px;
+    padding: 2px 8px;
     border-radius: 999px;
     background: var(--surface3);
     color: var(--text);
@@ -252,12 +226,11 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
 
   .sidebar-spacer { flex: 1; }
 
-  /* Appearance Segmented Control */
   .appearance-box {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 8px 6px 2px;
+    padding: 10px 4px 2px;
     border-top: 1px solid var(--border);
   }
   .appearance-lbl { font-size: 12px; color: var(--muted); font-weight: 500; }
@@ -278,9 +251,6 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
     padding: 4px 10px;
     border-radius: 999px;
     cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
     transition: background .15s, color .15s;
   }
   .seg-btn.active {
@@ -290,12 +260,7 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
   }
 
   /* Main Area */
-  .main {
-    flex: 1;
-    min-width: 0;
-    padding: 24px 28px 40px;
-    overflow-y: auto;
-  }
+  .main { flex: 1; min-width: 0; padding: 26px 28px 40px; overflow-y: auto; }
   .page-head {
     display: flex;
     align-items: flex-start;
@@ -304,28 +269,14 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
     margin-bottom: 20px;
     flex-wrap: wrap;
   }
-  .page-title {
-    font-size: 23px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    margin: 0;
-  }
-  .page-sub {
-    font-size: 13px;
-    color: var(--muted);
-    margin-top: 3px;
-  }
-  .head-actions {
-    display: flex;
-    gap: 9px;
-    flex-wrap: wrap;
-  }
+  .page-title { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+  .page-sub { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .head-actions { display: flex; gap: 9px; flex-wrap: wrap; }
 
-  /* Buttons */
   button.btn {
     border: none;
-    border-radius: 12px;
-    padding: 9px 15px;
+    border-radius: 999px;
+    padding: 9px 18px;
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
@@ -345,20 +296,19 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
     border: 1px solid rgba(255, 69, 58, 0.28);
   }
 
-  /* Setup Alert Banner */
   .alert-bar {
     margin-bottom: 18px;
     padding: 13px 16px;
-    border-radius: 14px;
+    border-radius: 16px;
     background: var(--surface);
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--border);
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
   }
-  .alert-bar.warn { border-color: rgba(255, 214, 10, 0.4); }
+  .alert-bar.warn { border-color: rgba(255, 214, 10, 0.45); }
   .alert-left { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 
   /* 4-column Metric Row */
@@ -371,7 +321,7 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
   .metric-card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 16px;
+    border-radius: 18px;
     padding: 14px 16px;
     box-shadow: var(--shadow);
   }
@@ -383,21 +333,9 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
     color: var(--muted);
     font-weight: 500;
   }
-  .metric-val {
-    font-size: 24px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    margin: 6px 0 3px;
-  }
-  .metric-sub {
-    font-size: 11.5px;
-    color: var(--muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+  .metric-val { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin: 6px 0 3px; }
+  .metric-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  /* 2-Column Content Grid */
   .split-grid {
     display: grid;
     grid-template-columns: 1.25fr 1fr;
@@ -407,7 +345,7 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
   .card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 18px;
+    border-radius: 20px;
     padding: 18px 20px;
     box-shadow: var(--shadow);
   }
@@ -418,39 +356,25 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
     gap: 10px;
     margin-bottom: 12px;
   }
-  .card-title {
-    font-size: 15px;
-    font-weight: 650;
-    margin: 0;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
+  .card-title { font-size: 15.5px; font-weight: 650; margin: 0; }
 
-  /* Apple Settings Toggle Switch Rows */
+  /* Apple Settings Grouped Rows */
   .toggle-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 14px;
-    padding: 11px 0;
+    padding: 12px 0;
     border-bottom: 1px solid var(--border);
   }
   .toggle-row:last-of-type { border-bottom: none; }
   .toggle-title { font-size: 13.5px; font-weight: 600; }
   .toggle-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
 
-  .apple-switch {
-    position: relative;
-    display: inline-block;
-    width: 44px;
-    height: 26px;
-    flex-shrink: 0;
-  }
+  .apple-switch { position: relative; display: inline-block; width: 44px; height: 26px; flex-shrink: 0; }
   .apple-switch input { opacity: 0; width: 0; height: 0; }
   .slider {
-    position: absolute;
-    inset: 0;
+    position: absolute; inset: 0;
     background: var(--switch-off);
     border-radius: 999px;
     cursor: pointer;
@@ -459,26 +383,19 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
   .slider::before {
     content: "";
     position: absolute;
-    height: 20px;
-    width: 20px;
-    left: 3px;
-    top: 3px;
+    height: 20px; width: 20px; left: 3px; top: 3px;
     border-radius: 50%;
     background: var(--knob-off);
     transition: transform .18s ease, background .18s ease;
   }
   .apple-switch input:checked + .slider { background: var(--switch-on); }
-  .apple-switch input:checked + .slider::before {
-    transform: translateX(18px);
-    background: var(--knob-on);
-  }
+  .apple-switch input:checked + .slider::before { transform: translateX(18px); background: var(--knob-on); }
 
-  /* Inputs & Info Rows */
   .kv-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 8px 0;
+    padding: 9px 0;
     font-size: 13px;
     border-bottom: 1px solid var(--border);
   }
@@ -486,13 +403,7 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
   .kv-k { color: var(--muted); }
   .kv-v { font-weight: 600; text-align: right; max-width: 65%; word-break: break-word; }
 
-  label.fld-lbl {
-    display: block;
-    font-size: 12px;
-    color: var(--muted);
-    font-weight: 600;
-    margin: 10px 0 6px;
-  }
+  label.fld-lbl { display: block; font-size: 12px; color: var(--muted); font-weight: 600; margin: 10px 0 6px; }
   input[type="text"], input[type="password"] {
     width: 100%;
     padding: 11px 13px;
@@ -547,35 +458,37 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
     text-align: left;
   }
 
-  /* Activity Timeline */
-  .activity-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+  /* Dot-Free Clean Grouped Timeline (matches Protection Recent list) */
+  .recent-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
   }
-  .activity-item {
+  .recent-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 11px 14px;
-    border-radius: 12px;
-    background: var(--surface2);
-    border: 1px solid var(--border);
+    padding: 13px 18px;
+    border-bottom: 1px solid var(--border);
   }
-  .act-msg { font-size: 13px; font-weight: 550; }
-  .act-time { font-size: 11.5px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .recent-row:last-child { border-bottom: none; }
+  .recent-title { font-size: 13.5px; font-weight: 550; }
+  .recent-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .recent-time { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
   .raw-log {
     margin-top: 12px;
-    padding: 13px;
-    border-radius: 12px;
+    padding: 14px;
+    border-radius: 14px;
     background: var(--surface2);
     border: 1px solid var(--border);
     font-family: "SF Mono", Consolas, monospace;
     font-size: 11.5px;
     color: var(--muted);
-    max-height: 260px;
+    max-height: 300px;
     overflow-y: auto;
     white-space: pre-wrap;
   }
@@ -597,30 +510,27 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
 </head>
 <body>
 <div class="app">
-  <!-- Left macOS Sidebar -->
   <aside class="sidebar">
     <div class="brand-row">
       <div class="brand-left">
         <div class="brand-mark">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <path d="M12 11a2 2 0 0 1 2 2c0 2.5-.5 4.5-1.5 6.5"/>
-            <path d="M8.5 11.5A4 4 0 0 1 16 13c0 2-.5 3.8-1.2 5.4"/>
-            <path d="M5.5 11a7 7 0 0 1 13.5-1c.5 2 .3 4.3-.4 6.5"/>
-            <path d="M9.5 16c-.3 1.2-.8 2.3-1.5 3.2"/>
+          <svg width="22" height="22" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M8 18a8 8 0 0 1 16 0"/>
+            <path d="M11 18a5 5 0 0 1 10 0"/>
+            <path d="M16 14.5a2 2 0 0 0-1.1 3.7l-.5 3.3h3.2l-.5-3.3A2 2 0 0 0 16 14.5Z"/>
           </svg>
         </div>
         <span class="brand-name">PulseKey</span>
       </div>
       <div class="conn-badge">
-        <span id="dotSideConn" class="dot"></span>
         <span id="lblSideConn">Offline</span>
       </div>
     </div>
 
     <div class="phone-card">
       <div class="phone-top">
-        <div class="phone-icon">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <div class="phone-orb">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="6" y="2" width="12" height="20" rx="2.5"/>
             <path d="M10 18h4"/>
           </svg>
@@ -630,9 +540,9 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
           <div id="sidePhoneSub" class="phone-sub">Pair in Link &amp; Setup</div>
         </div>
       </div>
-      <div class="mini-tags">
-        <span class="mini-tag"><span id="dotLan" class="dot"></span><span id="lblLan">LAN</span></span>
-        <span class="mini-tag"><span id="dotRelay" class="dot"></span><span id="lblRelay">Relay</span></span>
+      <div class="seg-tags">
+        <span id="lblLan" class="seg-tag">LAN · Ready</span>
+        <span id="lblRelay" class="seg-tag">Relay · Off</span>
       </div>
       <div class="mini-actions">
         <button class="mini-btn" onclick="testUnlock()">Test Prompt</button>
@@ -646,7 +556,7 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
           </svg>
-          Laptop Guard
+          Protection
         </span>
       </button>
       <button id="navPair" class="nav-item" onclick="switchTab('pair')">
@@ -666,7 +576,7 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M3 12h4l3-9 4 18 3-9h4"/>
           </svg>
-          Activity Log
+          Recent Activity
         </span>
         <span id="logCountBadge" class="nav-badge">0</span>
       </button>
@@ -683,12 +593,11 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
     </div>
   </aside>
 
-  <!-- Main Workspace -->
   <main class="main">
     <div class="page-head">
       <div>
-        <h1 id="pageTitle" class="page-title">Laptop Guard &amp; Biometric Unlock</h1>
-        <div id="pageSub" class="page-sub">Instant lock-screen AirPods-style fingerprint prompt over LAN &amp; Internet</div>
+        <h1 id="pageTitle" class="page-title">Protection</h1>
+        <div id="pageSub" class="page-sub">Instant lock-screen AirPods-style fingerprint prompt over Direct Wi-Fi &amp; Internet Relay</div>
       </div>
       <div class="head-actions">
         <button class="btn btn-sec" onclick="lockPc()">Lock Laptop</button>
@@ -698,16 +607,18 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
 
     <div id="installBanner" class="alert-bar">
       <div class="alert-left">
-        <span id="dotService" class="dot"></span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
         <span id="installMsg">Checking Windows Service &amp; Lock Screen Credential Provider...</span>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap">
-        <button class="btn btn-pri" style="padding:7px 13px; font-size:12.5px" onclick="doInstall()">Install / Repair Windows Integration</button>
-        <button class="btn btn-danger" style="padding:7px 13px; font-size:12.5px" onclick="doUninstall()">Uninstall</button>
+        <button class="btn btn-sec" style="padding:7px 14px; font-size:12px" onclick="doInstall()">Install / Repair</button>
+        <button class="btn btn-danger" style="padding:7px 14px; font-size:12px" onclick="doUninstall()">Uninstall</button>
       </div>
     </div>
 
-    <!-- View 1: Laptop Guard Overview -->
     <section id="viewOverview" class="view active">
       <div class="metrics">
         <div class="metric-card">
@@ -721,27 +632,27 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
           <div id="mRamSub" class="metric-sub">Physical Memory</div>
         </div>
         <div class="metric-card">
-          <div class="metric-top"><span>Power &amp; LAN</span><span id="dotPhone" class="dot"></span></div>
+          <div class="metric-top"><span>Power &amp; Wi-Fi</span><span>Local</span></div>
           <div id="mPowerVal" class="metric-val">—</div>
           <div id="mPowerSub" class="metric-sub">Port 49820</div>
         </div>
         <div class="metric-card">
-          <div class="metric-top"><span>Remote Tunnel</span><span>13m Warm</span></div>
+          <div class="metric-top"><span>Keep-Alive</span><span>13 min</span></div>
           <div id="mRelayVal" class="metric-val" style="font-size:20px; padding-top:3px">Connecting</div>
-          <div id="mRelaySub" class="metric-sub">Not configured</div>
+          <div id="mRelaySub" class="metric-sub">Internet Relay</div>
         </div>
       </div>
 
       <div class="split-grid">
         <div class="card">
           <div class="card-head">
-            <h2 class="card-title">Startup, Triggers &amp; Unlock</h2>
+            <h2 class="card-title">Startup &amp; Triggers</h2>
             <span id="lblService" style="font-size:12px; color:var(--muted)">Checking...</span>
           </div>
           <div class="toggle-row">
             <div>
-              <div class="toggle-title">Auto-prompt phone when laptop lid opens or wakes</div>
-              <div class="toggle-sub">Immediately sends encrypted challenge when lock screen appears</div>
+              <div class="toggle-title">Auto-prompt phone when laptop wakes</div>
+              <div class="toggle-sub">Sends challenge the moment lock screen appears</div>
             </div>
             <label class="apple-switch">
               <input id="chkAutoLid" type="checkbox" checked onchange="saveConfig()"/>
@@ -750,7 +661,7 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
           </div>
           <div class="toggle-row">
             <div>
-              <div class="toggle-title">Also show PulseKey on UAC &amp; app credential prompts</div>
+              <div class="toggle-title">Show PulseKey on UAC &amp; app prompts</div>
               <div class="toggle-sub">Enables mobile fingerprint approval for elevated prompts</div>
             </div>
             <label class="apple-switch">
@@ -759,43 +670,43 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
             </label>
           </div>
           <div class="hint-box">
-            Your Windows password never leaves this laptop. It is encrypted locally and decrypted only when your phone verifies Touch ID / Fingerprint.
+            Your Windows password never leaves this laptop. It is encrypted locally and decrypted only when your phone approves Touch ID / Fingerprint.
           </div>
         </div>
 
         <div class="card">
           <div class="card-head">
-            <h2 class="card-title">Built-In Internet Relay</h2>
+            <h2 class="card-title">Internet Relay</h2>
             <span id="lblPhone" style="font-size:12px; color:var(--muted)">Unpaired</span>
           </div>
-          <label class="fld-lbl" for="relayUrl">Relay WebSocket URL (4G / 5G / External Wi-Fi)</label>
+          <label class="fld-lbl" for="relayUrl">Relay WebSocket URL (4G / 5G fallback)</label>
           <input id="relayUrl" type="text" placeholder="wss://pulsekey-relay.onrender.com"/>
           <div style="display:flex; gap:8px; margin-top:12px">
             <button class="btn btn-pri" style="flex:1" onclick="saveConfig()">Save &amp; Connect</button>
-            <button class="btn btn-sec" onclick="switchTab('pair')">Open QR Pairing</button>
+            <button class="btn btn-sec" onclick="switchTab('pair')">QR Pairing</button>
           </div>
           <div id="cfgMsg" class="msg"></div>
           <div class="hint-box">
-            Both laptop and phone send automated <b>/health</b> pings every 13 minutes so Render free tier stays warm for instant unlocks.
+            Automated <b>/health</b> pings every 13 minutes keep your Render relay awake so unlocks respond instantaneously.
           </div>
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title">Recent Laptop Activity</h2>
-          <button class="btn btn-sec" style="padding:6px 12px; font-size:12px" onclick="refreshStatus()">Refresh</button>
-        </div>
-        <div id="activityTimeline" class="activity-list">
-          <div class="activity-item">
-            <div class="act-msg">Waiting for live service events...</div>
-            <div class="act-time">Now</div>
+      <div style="display:flex; align-items:center; justify-content:space-between; margin:6px 2px 10px">
+        <span style="font-size:16px; font-weight:650">Recent</span>
+        <button class="btn btn-sec" style="padding:5px 12px; font-size:12px" onclick="switchTab('logs')">See all</button>
+      </div>
+      <div id="activityTimeline" class="recent-card">
+        <div class="recent-row">
+          <div>
+            <div class="recent-title">Waiting for events</div>
+            <div class="recent-sub">PulseKey listener initializing</div>
           </div>
+          <div class="recent-time">Now</div>
         </div>
       </div>
     </section>
 
-    <!-- View 2: Link & Pairing -->
     <section id="viewPair" class="view">
       <div class="split-grid">
         <div class="card">
@@ -822,12 +733,12 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
               <button id="btnStartPair" class="btn btn-pri" style="width:100%" onclick="startPairing()">Verify Password &amp; Generate QR</button>
             </div>
             <div class="hint-box">
-              Open PulseKey Android → <b>Pair</b> → tap <b>Scan QR Code</b> to bind your phone's hardware keystore.
+              On PulseKey Android, tap <b>+</b> (Add a laptop) and aim your camera at the generated QR code.
             </div>
           </div>
 
           <div id="qrBox" class="qr-panel" style="display:none">
-            <div style="font-size:13px; margin-bottom:10px">Scan in <b>PulseKey Android</b> • expires in <b id="qrTimer">10:00</b></div>
+            <div style="font-size:13px; margin-bottom:10px">Scan in <b>PulseKey Android</b> · expires in <b id="qrTimer">10:00</b></div>
             <div id="qrTarget" class="qr-frame"></div>
             <div class="uri-box" id="qrUriText"></div>
             <div style="margin-top:10px">
@@ -847,13 +758,12 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
           <div class="kv-row"><span class="kv-k">Windows Service</span><span class="kv-v" id="valSvcState">—</span></div>
           <div class="kv-row"><span class="kv-k">Credential Provider</span><span class="kv-v" id="valCredState">—</span></div>
           <div class="hint-box">
-            Make sure both <b>Service</b> and <b>Credential Provider</b> show Active so PulseKey appears automatically on the Windows Lock Screen.
+            Both <b>Service</b> and <b>Credential Provider</b> must be Active so PulseKey appears on the Windows Lock Screen.
           </div>
         </div>
       </div>
     </section>
 
-    <!-- View 3: Activity Log -->
     <section id="viewLogs" class="view">
       <div class="card">
         <div class="card-head">
@@ -883,9 +793,9 @@ setTheme(localStorage.getItem('pk_theme') || 'dark');
 
 function switchTab(tab) {
   const map = {
-    overview: { view: 'viewOverview', nav: 'navOverview', title: 'Laptop Guard & Biometric Unlock', sub: 'Instant lock-screen AirPods-style fingerprint prompt over LAN & Internet' },
-    pair: { view: 'viewPair', nav: 'navPair', title: 'Link & Pairing', sub: 'Bind your Xiaomi / Android fingerprint securely to Windows Hello credentials' },
-    logs: { view: 'viewLogs', nav: 'navLogs', title: 'Activity Log', sub: 'Real-time LAN, Internet Relay, and Windows lock-screen events' },
+    overview: { view: 'viewOverview', nav: 'navOverview', title: 'Protection', sub: 'Instant lock-screen AirPods-style fingerprint prompt over Direct Wi-Fi & Internet Relay' },
+    pair: { view: 'viewPair', nav: 'navPair', title: 'Link & Pairing', sub: 'Bind your Android fingerprint securely to Windows Hello credentials' },
+    logs: { view: 'viewLogs', nav: 'navLogs', title: 'Recent Activity', sub: 'Real-time Wi-Fi, Internet Relay, and Windows lock-screen events' },
   };
   for (const k of Object.keys(map)) {
     document.getElementById(map[k].view).classList.toggle('active', k === tab);
@@ -905,13 +815,9 @@ async function api(path, body = null) {
   return res.json();
 }
 
-function setDot(id, state, labelId, text) {
-  const d = document.getElementById(id);
-  if (d) d.className = 'dot ' + (state || '');
-  if (labelId && text) {
-    const lbl = document.getElementById(labelId);
-    if (lbl) lbl.textContent = text;
-  }
+function setText(id, text) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = text;
 }
 
 function showMsg(id, text, isErr) {
@@ -924,15 +830,18 @@ function showMsg(id, text, isErr) {
 function renderTimeline(logs) {
   const host = document.getElementById('activityTimeline');
   if (!logs || !logs.length) {
-    host.innerHTML = '<div class="activity-item"><div class="act-msg">No recent events recorded yet.</div><div class="act-time">—</div></div>';
+    host.innerHTML = '<div class="recent-row"><div><div class="recent-title">No recent events yet</div><div class="recent-sub">Listening on Wi-Fi and Relay</div></div><div class="recent-time">—</div></div>';
     return;
   }
-  const recent = logs.slice(-6).reverse();
+  const recent = logs.slice(-5).reverse();
   host.innerHTML = recent.map(line => {
-    const m = line.match(/^\[([^\]]+)\]\s+\[[^\]]+\]\s+(.*)$/);
+    const m = line.match(/^\[([^\]]+)\]\s+\[([^\]]+)\]\s+(.*)$/);
     const ts = m ? m[1].slice(11, 16) : '';
-    const txt = (m ? m[2] : line).replace(/</g, '&lt;');
-    return `<div class="activity-item"><div class="act-msg">${txt}</div><div class="act-time">${ts}</div></div>`;
+    const msg = (m ? m[3] : line).replace(/</g, '&lt;');
+    const parts = msg.split(': ');
+    const title = parts[0];
+    const sub = parts.length > 1 ? parts.slice(1).join(': ') : 'PulseKey Service';
+    return `<div class="recent-row"><div><div class="recent-title">${title}</div><div class="recent-sub">${sub}</div></div><div class="recent-time">${ts}</div></div>`;
   }).join('');
 }
 
@@ -945,52 +854,47 @@ async function refreshStatus() {
     const banner = document.getElementById('installBanner');
     if (svcOk && credOk) {
       banner.className = 'alert-bar';
-      document.getElementById('installMsg').textContent = 'Windows Service & Lock Screen Credential Provider are installed and active.';
+      setText('installMsg', 'Windows Service & Lock Screen Credential Provider are active.');
     } else {
       banner.className = 'alert-bar warn';
-      document.getElementById('installMsg').textContent =
-        'Setup incomplete: ' + (!svcOk ? 'Service not running. ' : '') + (!credOk ? 'Lock screen provider not registered.' : '');
+      setText('installMsg',
+        'Setup incomplete: ' + (!svcOk ? 'Service not running. ' : '') + (!credOk ? 'Lock screen provider not registered.' : ''));
     }
 
-    setDot('dotService', svcOk ? 'ok' : 'err', 'lblService', svcOk ? 'Service: Active' : 'Service: Stopped');
-    setDot('dotLan', (s.lanClients > 0) ? 'ok' : (svcOk ? 'warn' : 'err'), 'lblLan',
-           s.lanClients > 0 ? 'LAN Active' : ('Port ' + (s.lanPort || 49820)));
-    setDot('dotRelay', s.relayConnected ? 'ok' : (s.relayUrl ? 'warn' : ''), 'lblRelay',
-           s.relayConnected ? 'Relay Ready' : (s.relayUrl ? 'Connecting' : 'Not set'));
+    setText('lblService', svcOk ? 'Service: Active' : 'Service: Stopped');
+    setText('lblLan', s.lanClients > 0 ? 'Wi-Fi · Direct' : ('Port ' + (s.lanPort || 49820)));
+    setText('lblRelay', s.relayConnected ? 'Relay · On' : (s.relayUrl ? 'Relay · Retry' : 'Relay · Off'));
     const phoneOnline = (s.lanClients > 0) || !!s.relayPeerOnline;
-    setDot('dotPhone', s.paired ? (phoneOnline ? 'ok' : 'warn') : '', 'lblPhone',
-           !s.paired ? 'Unpaired' : (phoneOnline ? 'Phone Online' : 'Standby'));
+    setText('lblPhone', !s.paired ? 'Unpaired' : (phoneOnline ? 'Online' : 'Standby'));
+    setText('lblSideConn', s.lanClients > 0 ? 'Wi-Fi' : (s.relayConnected ? 'Relay' : 'Offline'));
 
-    setDot('dotSideConn', (s.lanClients > 0 || s.relayConnected) ? 'ok' : 'warn', 'lblSideConn',
-           s.lanClients > 0 ? 'LAN' : (s.relayConnected ? 'Relay' : 'Offline'));
-
-    document.getElementById('sidePhoneName').textContent = s.paired ? (s.phoneName || 'Android Phone') : 'No Phone Paired';
-    document.getElementById('sidePhoneSub').textContent = !s.paired
+    setText('sidePhoneName', s.paired ? (s.phoneName || 'Android Phone') : 'No Phone Paired');
+    setText('sidePhoneSub', !s.paired
       ? 'Pair in Link & Setup'
-      : (s.lanClients > 0 ? 'Direct Wi-Fi • Connected' : (s.relayPeerOnline ? 'Internet Relay • Online' : 'Standby • Listening'));
-    document.getElementById('pairNavBadge').textContent = s.paired ? 'Linked' : 'Setup';
+      : (s.lanClients > 0 ? 'Direct Wi-Fi · Connected' : (s.relayPeerOnline ? 'Internet Relay · Online' : 'Standby · Listening')));
+    setText('pairNavBadge', s.paired ? 'Linked' : 'Setup');
 
     currentUser = s.currentUser || null;
     const userDisp = currentUser
       ? ((currentUser.domain ? currentUser.domain + '\\' : '') + currentUser.username)
       : 'Unknown';
-    document.getElementById('valCurrentUser').textContent = userDisp;
-    document.getElementById('valPcName').textContent = s.pcName || '—';
-    document.getElementById('valPcId').textContent = s.pcId || '—';
-    document.getElementById('valLanIps').textContent = (s.lanIps || []).map(ip => ip + ':' + (s.lanPort || 49820)).join(', ') || 'No Wi-Fi/LAN IP';
-    document.getElementById('valSvcState').textContent = svcOk ? 'Running' : 'Stopped';
-    document.getElementById('valCredState').textContent = credOk ? 'Registered' : 'Not Registered';
+    setText('valCurrentUser', userDisp);
+    setText('valPcName', s.pcName || '—');
+    setText('valPcId', s.pcId || '—');
+    setText('valLanIps', (s.lanIps || []).map(ip => ip + ':' + (s.lanPort || 49820)).join(', ') || 'No Wi-Fi/LAN IP');
+    setText('valSvcState', svcOk ? 'Running' : 'Stopped');
+    setText('valCredState', credOk ? 'Registered' : 'Not Registered');
 
-    document.getElementById('mCpuVal').textContent = (typeof s.cpuPct === 'number') ? (s.cpuPct + '%') : 'Active';
-    document.getElementById('mCpuSub').textContent = (s.pcName || 'Laptop') + ' (' + (currentUser ? currentUser.username : 'User') + ')';
-    document.getElementById('mRamVal').textContent = s.ramUsedLabel || '—';
-    document.getElementById('mRamSub').textContent = s.ramTotalLabel || 'Physical RAM';
-    document.getElementById('mPowerVal').textContent = (typeof s.batteryPct === 'number') ? (s.batteryPct + '%') : (s.acOnline ? 'AC' : 'Ready');
-    document.getElementById('mPowerSub').textContent = (s.lanClients > 0)
-      ? (s.lanClients + ' device via LAN')
-      : ((s.lanIps && s.lanIps[0]) ? s.lanIps[0] : 'Local Wi-Fi');
-    document.getElementById('mRelayVal').textContent = s.relayConnected ? 'Online Ready' : (s.relayUrl ? 'Connecting' : 'Not Set');
-    document.getElementById('mRelaySub').textContent = s.relayUrl || 'Add Relay URL';
+    setText('mCpuVal', (typeof s.cpuPct === 'number') ? (s.cpuPct + '%') : 'Active');
+    setText('mCpuSub', (s.pcName || 'Laptop') + ' (' + (currentUser ? currentUser.username : 'User') + ')');
+    setText('mRamVal', s.ramUsedLabel || '—');
+    setText('mRamSub', s.ramTotalLabel || 'Physical RAM');
+    setText('mPowerVal', (typeof s.batteryPct === 'number') ? (s.batteryPct + '%') : (s.acOnline ? 'AC' : 'Ready'));
+    setText('mPowerSub', (s.lanClients > 0)
+      ? (s.lanClients + ' device via Wi-Fi')
+      : ((s.lanIps && s.lanIps[0]) ? s.lanIps[0] : 'Direct Wi-Fi'));
+    setText('mRelayVal', s.relayConnected ? 'Online Ready' : (s.relayUrl ? 'Connecting' : 'Not Set'));
+    setText('mRelaySub', s.relayUrl || 'Add Relay URL');
 
     if (!cfgLoadedOnce && s.serviceRunning) {
       cfgLoadedOnce = true;
@@ -1006,28 +910,28 @@ async function refreshStatus() {
       pairFormBox.style.display = 'none';
       document.getElementById('qrBox').style.display = 'none';
       currentPairUri = '';
-      document.getElementById('valPhoneName').textContent = s.phoneName || 'Android Phone';
-      document.getElementById('valPhoneId').textContent = s.phoneId || '—';
-      document.getElementById('valPairedUser').textContent = s.pairedUser || '—';
-      document.getElementById('valTestStatus').textContent = s.lastTestResult || 'Ready';
+      setText('valPhoneName', s.phoneName || 'Android Phone');
+      setText('valPhoneId', s.phoneId || '—');
+      setText('valPairedUser', s.pairedUser || '—');
+      setText('valTestStatus', s.lastTestResult || 'Ready');
     } else {
       pairedBox.style.display = 'none';
       pairFormBox.style.display = 'block';
     }
 
     const logCount = (s.logs && s.logs.length) ? s.logs.length : 0;
-    document.getElementById('logCountBadge').textContent = String(logCount);
+    setText('logCountBadge', String(logCount));
     renderTimeline(s.logs || []);
     if (logCount) {
-      document.getElementById('logBox').textContent = s.logs.join('\n');
+      setText('logBox', s.logs.join('\n'));
     } else if (!svcOk) {
-      document.getElementById('logBox').textContent = 'Install and start the Windows Service to view live events.';
+      setText('logBox', 'Install and start the Windows Service to view live events.');
     }
   } catch (e) {
-    setDot('dotService', 'err', 'lblService', 'Disconnected');
-    setDot('dotSideConn', 'err', 'lblSideConn', 'Offline');
+    setText('lblService', 'Disconnected');
+    setText('lblSideConn', 'Offline');
     document.getElementById('installBanner').className = 'alert-bar warn';
-    document.getElementById('installMsg').textContent = 'Lost connection to PulseKeyManager tray app. Reopen PulseKeyManager.exe.';
+    setText('installMsg', 'Lost connection to PulseKeyManager tray app. Reopen PulseKeyManager.exe.');
   }
 }
 

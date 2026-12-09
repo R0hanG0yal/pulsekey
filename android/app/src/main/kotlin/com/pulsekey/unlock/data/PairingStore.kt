@@ -56,7 +56,8 @@ data class ConnectionUiState(
     val pcOnlineOnRelay: Boolean = false,
     val activeChallenge: IncomingChallenge? = null,
     val logs: List<String> = emptyList(),
-    val darkTheme: Boolean = true
+    val darkTheme: Boolean = true,
+    val keepAliveEnabled: Boolean = true
 )
 
 object PairingStore {
@@ -68,6 +69,7 @@ object PairingStore {
     private const val KEY_LAPTOP_JSON = "laptop_json"
     private const val KEY_XIAOMI_HINT_DISMISSED = "xiaomi_hint_dismissed"
     private const val KEY_DARK_THEME = "dark_theme"
+    private const val KEY_KEEP_ALIVE_ENABLED = "keep_alive_enabled"
 
     fun isDarkTheme(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -79,6 +81,18 @@ object PairingStore {
             .putBoolean(KEY_DARK_THEME, dark)
             .apply()
         _state.value = _state.value.copy(darkTheme = dark)
+    }
+
+    fun isKeepAliveEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_KEEP_ALIVE_ENABLED, true)
+
+    fun setKeepAliveEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_KEEP_ALIVE_ENABLED, enabled)
+            .apply()
+        _state.value = _state.value.copy(keepAliveEnabled = enabled)
     }
 
     fun isXiaomiHintDismissed(context: Context): Boolean =
@@ -109,10 +123,15 @@ object PairingStore {
     @Synchronized
     fun init(context: Context) {
         val dark = isDarkTheme(context)
+        val keepAlive = isKeepAliveEnabled(context)
         val cur = _state.value
         val laptop = cur.pairedLaptop ?: loadLaptop(context)
-        if (cur.pairedLaptop != laptop || cur.darkTheme != dark) {
-            _state.value = cur.copy(pairedLaptop = laptop, darkTheme = dark)
+        if (cur.pairedLaptop != laptop || cur.darkTheme != dark || cur.keepAliveEnabled != keepAlive) {
+            _state.value = cur.copy(
+                pairedLaptop = laptop,
+                darkTheme = dark,
+                keepAliveEnabled = keepAlive
+            )
         }
     }
 

@@ -33,6 +33,7 @@ class KeepAliveReceiver : BroadcastReceiver() {
         }
 
         fun scheduleNext(context: Context) {
+            if (!PairingStore.isKeepAliveEnabled(context)) return
             val laptop = PairingStore.loadLaptop(context) ?: return
             if (laptop.relayUrl.isBlank()) return
             val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -52,6 +53,7 @@ class KeepAliveReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         if (PairingStore.loadLaptop(context) == null) return
+        if (!PairingStore.isKeepAliveEnabled(context)) return
         scheduleNext(context)
         runCatching { PulseKeyListenerService.ensureRunning(context) }
 

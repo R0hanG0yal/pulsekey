@@ -721,11 +721,14 @@ HICON create_tray_icon() {
         for (int x = 0; x < S; ++x) {
             float dx = x - 15.5f, dy = y - 15.5f;
             float r = dx * dx + dy * dy;
-            if (r <= 14.5f * 14.5f) {
-                bool ring = (r >= 9.0f * 9.0f && r <= 11.5f * 11.5f) ||
-                            (r >= 4.0f * 4.0f && r <= 6.2f * 6.2f) ||
-                            (r <= 2.2f * 2.2f);
-                color[y * S + x] = ring ? 0xFF22D3EE : 0xFF0F172A;
+            if (r <= 14.8f * 14.8f) {
+                bool outerRing = (r >= 10.0f * 10.0f && r <= 12.0f * 12.0f);
+                bool midRing = (r >= 5.2f * 5.2f && r <= 7.0f * 7.0f);
+                bool coreOrb = (r <= 2.5f * 2.5f);
+                if (outerRing) color[y * S + x] = 0xFFE2DDD3;
+                else if (midRing) color[y * S + x] = 0xFFBEB7AA;
+                else if (coreOrb) color[y * S + x] = 0xFFF5F5F7;
+                else color[y * S + x] = 0xFF09090B;
             }
         }
     }
