@@ -7,7 +7,6 @@
 #include <shellapi.h>
 #include <sddl.h>
 #include <shlobj.h>
-#include <tlhelp32.h>
 
 #include "../common/crypto_cng.hpp"
 #include "../common/ipc_pipe.hpp"
@@ -131,27 +130,6 @@ bool stop_and_wait_service(SC_HANDLE scm) {
     return true;
 }
 
-void terminate_other_tray_managers() {
-    DWORD self_pid = GetCurrentProcessId();
-    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snap == INVALID_HANDLE_VALUE) return;
-    PROCESSENTRY32W pe{};
-    pe.dwSize = sizeof(pe);
-    if (Process32FirstW(snap, &pe)) {
-        do {
-            if (pe.th32ProcessID != self_pid && _wcsicmp(pe.szExeFile, L"PulseKeyManager.exe") == 0) {
-                HANDLE hProc = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pe.th32ProcessID);
-                if (hProc) {
-                    TerminateProcess(hProc, 0);
-                    WaitForSingleObject(hProc, 3000);
-                    CloseHandle(hProc);
-                }
-            }
-        } while (Process32NextW(snap, &pe));
-    }
-    CloseHandle(snap);
-}
-
 bool perform_elevated_install(const std::wstring& src_dir, std::string& error_out) {
     std::error_code ec;
     std::filesystem::path dst(INSTALL_DIR);
@@ -161,7 +139,6 @@ bool perform_elevated_install(const std::wstring& src_dir, std::string& error_ou
         return false;
     }
 
-    terminate_other_tray_managers();
     SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_ALL_ACCESS);
     if (!scm) {
         error_out = "Failed to open Service Control Manager (admin required)";
@@ -169,7 +146,7 @@ bool perform_elevated_install(const std::wstring& src_dir, std::string& error_ou
     }
     stop_and_wait_service(scm);
 
-    // Copy binaries if installing from build/release directory
+    // Copy binaries if installing from build/release directory (using MoveFileEx rename if locked in-use)
     std::filesystem::path src(src_dir);
     for (const wchar_t* name : { L"PulseKeyCredProvider.dll", L"PulseKeyService.exe", L"PulseKeyManager.exe" }) {
         std::filesystem::path from = src / name;

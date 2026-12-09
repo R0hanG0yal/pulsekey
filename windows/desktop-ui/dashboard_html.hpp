@@ -307,21 +307,33 @@ async function refreshStatus() {
     } else if (!svcOk) {
       document.getElementById('logBox').textContent = 'Install and start the Windows Service to view live events.';
     }
-  } catch (e) {}
+  } catch (e) {
+    setDot('dotService', 'err', 'lblService', 'Dashboard Disconnected');
+    document.getElementById('installBanner').className = 'banner';
+    document.getElementById('installMsg').textContent = 'Lost connection to PulseKeyManager tray app. Close this window and reopen PulseKeyManager.exe.';
+  }
 }
 
 async function doInstall() {
   showMsg('pairMsg', 'Requesting administrator approval to install service & lock screen provider...', false);
-  const r = await api('/api/install', {});
-  showMsg('pairMsg', r.ok ? 'Installation completed!' : (r.error || 'Install failed'), !r.ok);
-  refreshStatus();
+  try {
+    const r = await api('/api/install', {});
+    showMsg('pairMsg', r.ok ? 'Installation completed!' : (r.error || 'Install failed'), !r.ok);
+    refreshStatus();
+  } catch (e) {
+    showMsg('pairMsg', 'Connection to PulseKeyManager lost: ' + (e.message || e), true);
+  }
 }
 
 async function doUninstall() {
   if (!confirm('Uninstall PulseKey Service and Lock Screen Credential Provider?')) return;
-  const r = await api('/api/uninstall', {});
-  showMsg('pairMsg', r.ok ? 'Uninstalled cleanly.' : (r.error || 'Uninstall failed'), !r.ok);
-  refreshStatus();
+  try {
+    const r = await api('/api/uninstall', {});
+    showMsg('pairMsg', r.ok ? 'Uninstalled cleanly.' : (r.error || 'Uninstall failed'), !r.ok);
+    refreshStatus();
+  } catch (e) {
+    showMsg('pairMsg', 'Connection error: ' + (e.message || e), true);
+  }
 }
 
 function normalizeRelayInput() {
@@ -336,11 +348,19 @@ function normalizeRelayInput() {
 
 async function saveConfig() {
   const relayUrl = normalizeRelayInput();
+  if (relayUrl && /\s/.test(relayUrl)) {
+    showMsg('cfgMsg', 'Relay URL cannot contain spaces.', true);
+    return;
+  }
   const autoPromptOnLid = document.getElementById('chkAutoLid').checked;
   const enableCredUi = document.getElementById('chkCredUi').checked;
-  const r = await api('/api/config', { relayUrl, autoPromptOnLid, enableCredUi });
-  showMsg('cfgMsg', r.ok ? 'Configuration saved and applied.' : (r.error || 'Failed to save config'), !r.ok);
-  refreshStatus();
+  try {
+    const r = await api('/api/config', { relayUrl, autoPromptOnLid, enableCredUi });
+    showMsg('cfgMsg', r.ok ? 'Configuration saved and applied.' : (r.error || 'Failed to save config'), !r.ok);
+    refreshStatus();
+  } catch (e) {
+    showMsg('cfgMsg', 'Connection lost to PulseKeyManager: reopen the dashboard.', true);
+  }
 }
 
 async function startPairing() {
@@ -350,9 +370,13 @@ async function startPairing() {
     return;
   }
   const relayUrl = normalizeRelayInput();
+  if (relayUrl && /\s/.test(relayUrl)) {
+    showMsg('pairMsg', 'Fix the Relay URL (contains spaces) before pairing.', true);
+    return;
+  }
   const btn = document.getElementById('btnStartPair');
   btn.disabled = true;
-  showMsg('pairMsg', 'Verifying Windows password & starting pairing session...', false);
+  showMsg('pairMsg', 'Verifying Windows password & starting pairing session (approve UAC prompt if shown)...', false);
   try {
     const r = await api('/api/pair/start', { password, relayUrl });
     document.getElementById('winPass').value = '';
@@ -367,6 +391,8 @@ async function startPairing() {
     document.getElementById('qrBox').style.display = 'block';
     updateQrCountdown();
     showMsg('pairMsg', 'QR Code ready! Scan with your Android PulseKey app.', false);
+  } catch (e) {
+    showMsg('pairMsg', 'Dashboard disconnected from PulseKeyManager.exe. Close this window and reopen PulseKeyManager.', true);
   } finally {
     btn.disabled = false;
   }
@@ -389,15 +415,23 @@ function updateQrCountdown() {
 
 async function unpairPhone() {
   if (!confirm('Unpair your phone and delete stored unlock vault?')) return;
-  const r = await api('/api/unpair', {});
-  showMsg('pairMsg', r.ok ? 'Unpaired successfully.' : (r.error || 'Failed to unpair'), !r.ok);
-  refreshStatus();
+  try {
+    const r = await api('/api/unpair', {});
+    showMsg('pairMsg', r.ok ? 'Unpaired successfully.' : (r.error || 'Failed to unpair'), !r.ok);
+    refreshStatus();
+  } catch (e) {
+    showMsg('pairMsg', 'Connection lost: reopen PulseKeyManager.', true);
+  }
 }
 
 async function testUnlock() {
-  const r = await api('/api/test-unlock', {});
-  showMsg('pairMsg', r.ok ? 'Prompt sent! Check your phone for fingerprint popup.' : (r.error || 'Test failed'), !r.ok);
-  refreshStatus();
+  try {
+    const r = await api('/api/test-unlock', {});
+    showMsg('pairMsg', r.ok ? 'Prompt sent! Check your phone for fingerprint popup.' : (r.error || 'Test failed'), !r.ok);
+    refreshStatus();
+  } catch (e) {
+    showMsg('pairMsg', 'Connection lost: reopen PulseKeyManager.', true);
+  }
 }
 
 function copyPairUri() {
