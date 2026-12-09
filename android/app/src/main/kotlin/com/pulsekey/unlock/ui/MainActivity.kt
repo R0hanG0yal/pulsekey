@@ -475,9 +475,10 @@ private fun PermissionsCard(
 
     val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
     val batteryUnrestricted = pm.isIgnoringBatteryOptimizations(ctx.packageName)
-    val isXiaomi = Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) ||
+    var xiaomiDismissed by remember { mutableStateOf(PairingStore.isXiaomiHintDismissed(ctx)) }
+    val isXiaomi = !xiaomiDismissed && (Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) ||
         Build.MANUFACTURER.equals("Redmi", ignoreCase = true) ||
-        Build.MANUFACTURER.equals("POCO", ignoreCase = true)
+        Build.MANUFACTURER.equals("POCO", ignoreCase = true))
 
     if (notifOk && fullScreenOk && batteryUnrestricted && !isXiaomi) return
 
@@ -519,6 +520,10 @@ private fun PermissionsCard(
                         }
                     }
                 }) { Text("Open", color = CyanAccent) }
+                TextButton(onClick = {
+                    PairingStore.setXiaomiHintDismissed(ctx, true)
+                    xiaomiDismissed = true
+                }) { Text("Done", color = TextMuted) }
             }
         }
     }

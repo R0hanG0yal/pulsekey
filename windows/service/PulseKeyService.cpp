@@ -14,6 +14,7 @@
 #include "../common/ws_network.hpp"
 
 #include <atomic>
+#include <cctype>
 #include <chrono>
 #include <cstring>
 #include <filesystem>
@@ -40,6 +41,16 @@ int64_t steady_ms() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
                std::chrono::steady_clock::now().time_since_epoch())
         .count();
+}
+
+std::string normalize_relay_url(std::string url) {
+    while (!url.empty() && std::isspace(static_cast<unsigned char>(url.front()))) url.erase(url.begin());
+    while (!url.empty() && (std::isspace(static_cast<unsigned char>(url.back())) || url.back() == '/')) url.pop_back();
+    if (url.empty()) return "";
+    if (url.rfind("https://", 0) == 0) return "wss://" + url.substr(8);
+    if (url.rfind("http://", 0) == 0) return "ws://" + url.substr(7);
+    if (url.rfind("wss://", 0) != 0 && url.rfind("ws://", 0) != 0) return "wss://" + url;
+    return url;
 }
 
 bool is_active_console_locked() {
@@ -91,8 +102,12 @@ struct PairingSession {
 
 class PulseKeyDaemon {
 public:
-    explicit PulseKeyDaemon(std::wstring custom_dir = L"", bool test_mode = false)
-        : custom_dir_(std::move(custom_dir)), test_mode_(test_mode) {}
+    explicit PulseKeyDaemon(std::wstring custom_dir = L"", bool test_mode = false, std::wstring pipe_suffix = L"")
+        : custom_dir_(std::move(custom_dir)), test_mode_(test_mode), pipe_suffix_(std::move(pipe_suffix)) {}
+
+    std::wstring unlock_pipe_name() const { return std::wstring(ipc::UNLOCK_PIPE_NAME) + pipe_suffix_; }
+    std::wstring control_pipe_name() const { return std::wstring(ipc::CONTROL_PIPE_NAME) + pipe_suffix_; }
+    std::wstring admin_pipe_name() const { return std::wstring(ipc::ADMIN_PIPE_NAME) + pipe_suffix_; }
 
     std::wstring config_file() const {
         return custom_dir_.empty() ? vault::config_path() : (custom_dir_ + L"\\config.json");
@@ -118,6 +133,7 @@ public:
         }
 
         cfg_ = vault::load_config(config_file());
+        cfg_.relay_url = normalize_relay_url(cfg_.relay_url);
         if (auto id = vault::load_or_create_pc_identity(identity_file())) {
             identity_ = *id;
         } else {
@@ -169,9 +185,9 @@ public:
 #endif
         unlock_pipe_thread_ = std::thread(&PulseKeyDaemon::unlock_pipe_accept_loop, this, admin_sddl);
         control_pipe_thread_ = std::thread(&PulseKeyDaemon::rpc_pipe_accept_loop, this,
-                                           ipc::CONTROL_PIPE_NAME, ipc::SDDL_CONTROL_USER, false);
+                                           control_pipe_name(), ipc::SDDL_CONTROL_USER, false);
         admin_pipe_thread_ = std::thread(&PulseKeyDaemon::rpc_pipe_accept_loop, this,
-                                         ipc::ADMIN_PIPE_NAME, admin_sddl, true);
+                                         admin_pipe_name(), admin_sddl, true);
 
         // 5. Start heartbeat + pending wake dispatch thread
         ticker_thread_ = std::thread(&PulseKeyDaemon::ticker_loop, this);
@@ -479,55 +495,80 @@ private:
         std::string phone_id, phone_name, pc_name = identity_.pc_name;
         bool saved_ok = false;
 
+        std::string pair_reject_reason;
         {
             std::lock_guard<std::mutex> lock(state_mu_);
-            if (!pairing_ || pairing_->pair_id != pair_id || steady_ms() > pairing_->expires_steady_ms) {
-                PK_LOG_WARN("Rejected PAIR_COMPLETE: no matching active pairing session");
-                return;
-            }
-            std::string aad_s = "PULSEKEY_PAIR_V1|" + pair_id;
-            std::vector<uint8_t> aad(aad_s.begin(), aad_s.end());
-            auto pt = crypto::aes_gcm_decrypt(pairing_->pair_secret32, *iv, aad, *ct);
-            if (!pt) {
-                PK_LOG_WARN("Rejected PAIR_COMPLETE: AES-GCM decryption failed");
-                return;
-            }
-            std::string pt_json(pt->begin(), pt->end());
-            crypto::secure_zero_vec(*pt);
-
-            json::Value inner;
-            bool parsed = json::parse(pt_json, inner);
-            crypto::secure_zero_str(pt_json);
-            if (!parsed || !inner.is_object()) return;
-
-            phone_id = inner.get_string("phoneId");
-            phone_name = inner.get_string("phoneName", "Android Phone");
-            auto phone_pub = crypto::base64url_decode(inner.get_string("phoneSignPub"));
-            auto k_unlock = crypto::base64url_decode(inner.get_string("kUnlock"));
-            if (!phone_pub || !k_unlock || phone_pub->size() != 65 || k_unlock->size() != 32 || phone_id.empty()) {
-                if (k_unlock) crypto::secure_zero_vec(*k_unlock);
-                PK_LOG_WARN("Rejected PAIR_COMPLETE: malformed inner fields");
-                return;
-            }
-
-            saved_ok = vault::save_paired_vault(
-                phone_id,
-                phone_name,
-                *phone_pub,
-                pairing_->domain,
-                pairing_->username,
-                pairing_->user_sid,
-                pairing_->password,
-                *k_unlock,
-                vault_file(),
-                !test_mode_);
-            crypto::secure_zero_vec(*k_unlock);
-
-            if (saved_ok) {
-                vault_ = vault::load_paired_vault(vault_file());
+            if (!pairing_) {
+                pair_reject_reason = "No active pairing session on laptop. Click 'Verify Password & Generate QR' first.";
+            } else if (pairing_->pair_id != pair_id) {
+                pair_reject_reason = "This QR code is stale (a newer QR was generated). Scan the latest QR code.";
+            } else if (steady_ms() > pairing_->expires_steady_ms) {
+                pair_reject_reason = "QR code expired. Click 'Verify Password & Generate QR' on laptop for a new one.";
                 pairing_.reset();
-                PK_LOG_INFO("Pairing completed and vault sealed for user=" + vault_->username + " phone=" + phone_name);
             }
+            if (!pair_reject_reason.empty()) {
+                PK_LOG_WARN("Rejected PAIR_COMPLETE: " + pair_reject_reason);
+            } else {
+                std::string aad_s = "PULSEKEY_PAIR_V1|" + pair_id;
+                std::vector<uint8_t> aad(aad_s.begin(), aad_s.end());
+                auto pt = crypto::aes_gcm_decrypt(pairing_->pair_secret32, *iv, aad, *ct);
+                if (!pt) {
+                    pair_reject_reason = "QR encryption key mismatch. Please generate a fresh QR code.";
+                    PK_LOG_WARN("Rejected PAIR_COMPLETE: AES-GCM decryption failed");
+                } else {
+                    std::string pt_json(pt->begin(), pt->end());
+                    crypto::secure_zero_vec(*pt);
+
+                    json::Value inner;
+                    bool parsed = json::parse(pt_json, inner);
+                    crypto::secure_zero_str(pt_json);
+                    if (!parsed || !inner.is_object()) {
+                        pair_reject_reason = "Malformed pairing payload.";
+                    } else {
+                        phone_id = inner.get_string("phoneId");
+                        phone_name = inner.get_string("phoneName", "Android Phone");
+                        auto phone_pub = crypto::base64url_decode(inner.get_string("phoneSignPub"));
+                        auto k_unlock = crypto::base64url_decode(inner.get_string("kUnlock"));
+                        if (!phone_pub || !k_unlock || phone_pub->size() != 65 || k_unlock->size() != 32 || phone_id.empty()) {
+                            if (k_unlock) crypto::secure_zero_vec(*k_unlock);
+                            pair_reject_reason = "Malformed phone key payload.";
+                            PK_LOG_WARN("Rejected PAIR_COMPLETE: malformed inner fields");
+                        } else {
+                            saved_ok = vault::save_paired_vault(
+                                phone_id,
+                                phone_name,
+                                *phone_pub,
+                                pairing_->domain,
+                                pairing_->username,
+                                pairing_->user_sid,
+                                pairing_->password,
+                                *k_unlock,
+                                vault_file(),
+                                !test_mode_);
+                            crypto::secure_zero_vec(*k_unlock);
+
+                            if (saved_ok) {
+                                vault_ = vault::load_paired_vault(vault_file());
+                                pairing_.reset();
+                                PK_LOG_INFO("Pairing completed and vault sealed for user=" + vault_->username + " phone=" + phone_name);
+                            } else {
+                                pair_reject_reason = "Failed to save encrypted Windows vault on laptop.";
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!pair_reject_reason.empty()) {
+            json::Object err_msg;
+            err_msg["type"] = "PAIR_ERROR";
+            err_msg["pairId"] = pair_id;
+            err_msg["error"] = pair_reject_reason;
+            std::string err_s = json::dump(json::Value(std::move(err_msg)));
+            if (from_lan) lan_ws_.send_to(conn_id, err_s);
+            relay_ws_.send_text(err_s);
+            return;
         }
 
         if (saved_ok) {
@@ -679,9 +720,10 @@ private:
     }
 
     void unlock_pipe_accept_loop(const wchar_t* sddl) {
+        std::wstring pname = unlock_pipe_name();
         while (running_) {
             HANDLE hPipe = ipc::create_secure_named_pipe(
-                ipc::UNLOCK_PIPE_NAME, sddl, 8);
+                pname.c_str(), sddl, 8);
             if (hPipe == INVALID_HANDLE_VALUE) {
                 Sleep(500);
                 continue;
@@ -766,9 +808,9 @@ private:
         PK_LOG_INFO("Credential Provider disconnected from UnlockPipe");
     }
 
-    void rpc_pipe_accept_loop(const wchar_t* pipe_name, const wchar_t* sddl, bool admin_only) {
+    void rpc_pipe_accept_loop(std::wstring pipe_name, const wchar_t* sddl, bool admin_only) {
         while (running_) {
-            HANDLE hPipe = ipc::create_secure_named_pipe(pipe_name, sddl, 8);
+            HANDLE hPipe = ipc::create_secure_named_pipe(pipe_name.c_str(), sddl, 8);
             if (hPipe == INVALID_HANDLE_VALUE) {
                 Sleep(500);
                 continue;
@@ -878,7 +920,7 @@ private:
         }
 
         if (cmd == "SET_CONFIG") {
-            std::string relay_url = req.get_string("relayUrl", cfg_.relay_url);
+            std::string relay_url = normalize_relay_url(req.get_string("relayUrl", cfg_.relay_url));
             bool auto_lid = req.get_bool("autoPromptOnLid", cfg_.auto_prompt_on_lid);
             bool cred_ui = req.get_bool("enableCredUi", cfg_.enable_cred_ui);
             {
@@ -898,6 +940,18 @@ private:
             std::string username = req.get_string("username");
             std::string user_sid = req.get_string("userSid");
             std::string password = req.get_string("password");
+            if (req.get("relayUrl") != nullptr) {
+                std::string new_relay = normalize_relay_url(req.get_string("relayUrl"));
+                if (new_relay != cfg_.relay_url) {
+                    {
+                        std::lock_guard<std::mutex> lock(state_mu_);
+                        cfg_.relay_url = new_relay;
+                        vault::save_config(cfg_, config_file());
+                    }
+                    relay_ws_.update_url(new_relay);
+                    PK_LOG_INFO("Updated config relayUrl=" + (new_relay.empty() ? "(empty)" : new_relay));
+                }
+            }
             if (username.empty() || user_sid.empty() || password.empty()) {
                 return R"({"ok":false,"error":"Missing Windows credentials"})";
             }
@@ -920,7 +974,7 @@ private:
             ps->username = username;
             ps->user_sid = user_sid;
             ps->password = std::move(password);
-            ps->expires_steady_ms = steady_ms() + 180000;
+            ps->expires_steady_ms = steady_ms() + 600000; // 10 minutes
 
             json::Object qr;
             qr["v"] = 1;
@@ -945,11 +999,12 @@ private:
                 pairing_ = std::move(ps);
             }
             send_relay_register();
+            PK_LOG_INFO("Pairing session started for user=" + username + " valid=600s");
 
             json::Object resp;
             resp["ok"] = true;
             resp["pairUri"] = pair_uri;
-            resp["expiresInSec"] = 180;
+            resp["expiresInSec"] = 600;
             return json::dump(json::Value(std::move(resp)));
         }
 
@@ -1022,6 +1077,7 @@ private:
 
     std::wstring custom_dir_;
     bool test_mode_ = false;
+    std::wstring pipe_suffix_;
     HANDLE stop_event_ = nullptr;
     std::atomic<bool> running_{false};
 
@@ -1172,15 +1228,17 @@ int wmain(int argc, wchar_t** argv) {
     bool console = false;
     bool test_mode = false;
     std::wstring data_dir;
+    std::wstring pipe_suffix;
     for (int i = 1; i < argc; ++i) {
         std::wstring arg = argv[i];
         if (arg == L"--console") console = true;
         else if (arg == L"--test-mode") { console = true; test_mode = true; }
         else if (arg.rfind(L"--data-dir=", 0) == 0) data_dir = arg.substr(11);
+        else if (arg.rfind(L"--pipe-suffix=", 0) == 0) pipe_suffix = arg.substr(14);
     }
 
     if (console) {
-        PulseKeyDaemon daemon(data_dir, test_mode);
+        PulseKeyDaemon daemon(data_dir, test_mode, pipe_suffix);
         g_daemon = &daemon;
         SetConsoleCtrlHandler(console_ctrl_handler, TRUE);
         if (!daemon.start()) return 1;

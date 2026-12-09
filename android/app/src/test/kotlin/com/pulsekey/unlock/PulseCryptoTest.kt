@@ -1,6 +1,7 @@
 package com.pulsekey.unlock
 
 import com.pulsekey.unlock.crypto.PulseCrypto
+import com.pulsekey.unlock.data.PairingStore
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,5 +46,13 @@ class PulseCryptoTest {
 
         val tampered = "PULSEKEY_CHALLENGE_V1|pc|phone|req|nonce|eph|12346".toByteArray()
         assertFalse(PulseCrypto.ecdsaVerifyP1363(pub65, tampered, sig))
+    }
+
+    @Test
+    fun normalizeRelayUrlConvertsHttpAndHost() {
+        assertEquals("wss://pulsekey-relay.onrender.com", PairingStore.normalizeRelayUrl("https://pulsekey-relay.onrender.com/"))
+        assertEquals("ws://localhost:8787", PairingStore.normalizeRelayUrl("http://localhost:8787"))
+        assertEquals("wss://pulsekey-relay.onrender.com", PairingStore.normalizeRelayUrl("pulsekey-relay.onrender.com"))
+        assertEquals("", PairingStore.normalizeRelayUrl("   "))
     }
 }

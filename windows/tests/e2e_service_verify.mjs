@@ -23,12 +23,20 @@ function spkiToRaw65(spkiDer) {
 }
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pulsekey_e2e_'));
+fs.writeFileSync(path.join(tmpDir, 'config.json'), JSON.stringify({
+  relay_url: '',
+  lan_port: 49930,
+  udp_port: 49931,
+  auto_prompt_on_lid: true,
+  enable_cred_ui: false,
+}));
+const pipeSuffix = `_test_${process.pid}`;
 const relay = createRelayServer();
 const relayPort = await relay.listen(0, '127.0.0.1');
 const relayUrl = `ws://127.0.0.1:${relayPort}`;
 
-const svc = spawn(svcExe, ['--test-mode', `--data-dir=${tmpDir}`], { stdio: 'inherit' });
-const harness = spawn(harnessExe, [tmpDir, relayUrl], { stdio: ['ignore', 'pipe', 'inherit'] });
+const svc = spawn(svcExe, ['--test-mode', `--data-dir=${tmpDir}`, `--pipe-suffix=${pipeSuffix}`], { stdio: 'inherit' });
+const harness = spawn(harnessExe, [tmpDir, relayUrl, pipeSuffix], { stdio: ['ignore', 'pipe', 'inherit'] });
 
 let harnessOut = '';
 let pairUriResolve;

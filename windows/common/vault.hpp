@@ -11,7 +11,7 @@ inline constexpr uint16_t DEFAULT_LAN_PORT = 49820;
 inline constexpr uint16_t DEFAULT_UDP_PORT = 49821;
 
 struct AppConfig {
-    std::string relay_url; // e.g. "wss://your-relay.onrender.com"
+    std::string relay_url;
     uint16_t lan_port = DEFAULT_LAN_PORT;
     uint16_t udp_port = DEFAULT_UDP_PORT;
     bool auto_prompt_on_lid = true;

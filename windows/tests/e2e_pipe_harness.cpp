@@ -13,12 +13,16 @@ int wmain(int argc, wchar_t** argv) {
     assert(argc >= 3);
     std::wstring data_dir = argv[1];
     std::string relay_url = vault::wide_to_utf8(argv[2]);
+    std::wstring suffix = (argc >= 4) ? argv[3] : L"";
+    std::wstring unlock_pipe = std::wstring(ipc::UNLOCK_PIPE_NAME) + suffix;
+    std::wstring control_pipe = std::wstring(ipc::CONTROL_PIPE_NAME) + suffix;
+    std::wstring admin_pipe = std::wstring(ipc::ADMIN_PIPE_NAME) + suffix;
 
     // 1. Wait for ControlPipe and set relayUrl on AdminPipe
     std::string resp;
     bool ready = false;
     for (int i = 0; i < 40; ++i) {
-        if (ipc::call_pipe_rpc(ipc::CONTROL_PIPE_NAME, R"({"cmd":"GET_STATUS"})", resp, 500)) {
+        if (ipc::call_pipe_rpc(control_pipe.c_str(), R"({"cmd":"GET_STATUS"})", resp, 500)) {
             ready = true;
             break;
         }
@@ -30,14 +34,14 @@ int wmain(int argc, wchar_t** argv) {
     set_cfg["cmd"] = "SET_CONFIG";
     set_cfg["relayUrl"] = relay_url;
     set_cfg["autoPromptOnLid"] = true;
-    assert(ipc::call_pipe_rpc(ipc::ADMIN_PIPE_NAME, json::dump(json::Value(std::move(set_cfg))), resp));
+    assert(ipc::call_pipe_rpc(admin_pipe.c_str(), json::dump(json::Value(std::move(set_cfg))), resp));
     json::Value cfg_v;
     assert(json::parse(resp, cfg_v) && cfg_v.get_bool("ok"));
 
     // Wait until relayConnected becomes true
     bool relay_up = false;
     for (int i = 0; i < 40; ++i) {
-        assert(ipc::call_pipe_rpc(ipc::CONTROL_PIPE_NAME, R"({"cmd":"GET_STATUS"})", resp));
+        assert(ipc::call_pipe_rpc(control_pipe.c_str(), R"({"cmd":"GET_STATUS"})", resp));
         json::Value st;
         assert(json::parse(resp, st));
         if (st.get_bool("relayConnected")) {
@@ -56,7 +60,7 @@ int wmain(int argc, wchar_t** argv) {
     pair_req["userSid"] = "S-1-5-21-1-2-3-1001";
     pair_req["password"] = "Pass!E2E#2026";
     pair_req["testSkipAuth"] = true;
-    assert(ipc::call_pipe_rpc(ipc::ADMIN_PIPE_NAME, json::dump(json::Value(std::move(pair_req))), resp));
+    assert(ipc::call_pipe_rpc(admin_pipe.c_str(), json::dump(json::Value(std::move(pair_req))), resp));
     json::Value pair_v;
     assert(json::parse(resp, pair_v) && pair_v.get_bool("ok"));
 
@@ -66,7 +70,7 @@ int wmain(int argc, wchar_t** argv) {
     // 3. Wait for pairing to complete via phone
     bool paired = false;
     for (int i = 0; i < 50; ++i) {
-        assert(ipc::call_pipe_rpc(ipc::CONTROL_PIPE_NAME, R"({"cmd":"GET_STATUS"})", resp));
+        assert(ipc::call_pipe_rpc(control_pipe.c_str(), R"({"cmd":"GET_STATUS"})", resp));
         json::Value st;
         assert(json::parse(resp, st));
         if (st.get_bool("paired")) {
@@ -78,8 +82,8 @@ int wmain(int argc, wchar_t** argv) {
     assert(paired);
 
     // 4. Connect as Credential Provider on UnlockPipe and send CRED_ACTIVE
-    assert(WaitNamedPipeW(ipc::UNLOCK_PIPE_NAME, 3000));
-    HANDLE hUnlock = CreateFileW(ipc::UNLOCK_PIPE_NAME, GENERIC_READ | GENERIC_WRITE, 0,
+    assert(WaitNamedPipeW(unlock_pipe.c_str(), 3000));
+    HANDLE hUnlock = CreateFileW(unlock_pipe.c_str(), GENERIC_READ | GENERIC_WRITE, 0,
                                  nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
     assert(hUnlock != INVALID_HANDLE_VALUE);
     assert(ipc::write_pipe_frame(hUnlock, R"({"type":"CRED_ACTIVE","scenario":"UNLOCK","user_sid":"S-1-5-21-1-2-3-1001"})"));

@@ -65,6 +65,29 @@ object PairingStore {
     private const val KEY_PHONE_PRIV_IV = "phone_priv_iv"
     private const val KEY_PHONE_PRIV_CT = "phone_priv_ct"
     private const val KEY_LAPTOP_JSON = "laptop_json"
+    private const val KEY_XIAOMI_HINT_DISMISSED = "xiaomi_hint_dismissed"
+
+    fun isXiaomiHintDismissed(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_XIAOMI_HINT_DISMISSED, false)
+
+    fun setXiaomiHintDismissed(context: Context, dismissed: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_XIAOMI_HINT_DISMISSED, dismissed)
+            .apply()
+    }
+
+    fun normalizeRelayUrl(raw: String): String {
+        val trimmed = raw.trim().trimEnd('/')
+        if (trimmed.isEmpty()) return ""
+        return when {
+            trimmed.startsWith("https://", ignoreCase = true) -> "wss://" + trimmed.substring(8)
+            trimmed.startsWith("http://", ignoreCase = true) -> "ws://" + trimmed.substring(7)
+            trimmed.startsWith("wss://", ignoreCase = true) || trimmed.startsWith("ws://", ignoreCase = true) -> trimmed
+            else -> "wss://$trimmed"
+        }
+    }
 
     private val _state = MutableStateFlow(ConnectionUiState())
     val state: StateFlow<ConnectionUiState> = _state.asStateFlow()
@@ -137,7 +160,7 @@ object PairingStore {
 
     fun updateRelayUrl(context: Context, newRelayUrl: String) {
         val cur = loadLaptop(context) ?: return
-        saveLaptop(context, cur.copy(relayUrl = newRelayUrl.trim()))
+        saveLaptop(context, cur.copy(relayUrl = normalizeRelayUrl(newRelayUrl)))
     }
 
     fun updateLanIps(context: Context, ips: List<String>) {

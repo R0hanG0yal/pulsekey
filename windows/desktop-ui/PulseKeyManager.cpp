@@ -7,6 +7,7 @@
 #include <shellapi.h>
 #include <sddl.h>
 #include <shlobj.h>
+#include <tlhelp32.h>
 
 #include "../common/crypto_cng.hpp"
 #include "../common/ipc_pipe.hpp"
@@ -130,6 +131,27 @@ bool stop_and_wait_service(SC_HANDLE scm) {
     return true;
 }
 
+void terminate_other_tray_managers() {
+    DWORD self_pid = GetCurrentProcessId();
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE) return;
+    PROCESSENTRY32W pe{};
+    pe.dwSize = sizeof(pe);
+    if (Process32FirstW(snap, &pe)) {
+        do {
+            if (pe.th32ProcessID != self_pid && _wcsicmp(pe.szExeFile, L"PulseKeyManager.exe") == 0) {
+                HANDLE hProc = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pe.th32ProcessID);
+                if (hProc) {
+                    TerminateProcess(hProc, 0);
+                    WaitForSingleObject(hProc, 3000);
+                    CloseHandle(hProc);
+                }
+            }
+        } while (Process32NextW(snap, &pe));
+    }
+    CloseHandle(snap);
+}
+
 bool perform_elevated_install(const std::wstring& src_dir, std::string& error_out) {
     std::error_code ec;
     std::filesystem::path dst(INSTALL_DIR);
@@ -139,6 +161,7 @@ bool perform_elevated_install(const std::wstring& src_dir, std::string& error_ou
         return false;
     }
 
+    terminate_other_tray_managers();
     SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_ALL_ACCESS);
     if (!scm) {
         error_out = "Failed to open Service Control Manager (admin required)";
@@ -155,8 +178,10 @@ bool perform_elevated_install(const std::wstring& src_dir, std::string& error_ou
             std::error_code eq_ec;
             if (!std::filesystem::equivalent(from, to, eq_ec)) {
                 if (!CopyFileW(from.c_str(), to.c_str(), FALSE)) {
-                    // If CredProvider DLL is loaded by LogonUI, stage replacement via MoveFileEx reboot or ignore if identical
-                    if (std::wstring(name) != L"PulseKeyManager.exe") {
+                    std::wstring old_bak = to.wstring() + L".old";
+                    MoveFileExW(to.c_str(), old_bak.c_str(), MOVEFILE_REPLACE_EXISTING);
+                    MoveFileExW(old_bak.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+                    if (!CopyFileW(from.c_str(), to.c_str(), FALSE)) {
                         error_out = "Failed to copy " + vault::wide_to_utf8(name) + " (error " + std::to_string(GetLastError()) + ")";
                         CloseServiceHandle(scm);
                         return false;
@@ -495,6 +520,9 @@ std::string handle_api_request(const std::string& method, const std::string& pat
         rpc["username"] = u->username;
         rpc["userSid"] = u->sid;
         rpc["password"] = std::move(pwd);
+        if (req.get("relayUrl") != nullptr) {
+            rpc["relayUrl"] = req.get_string("relayUrl");
+        }
         std::string payload = json::dump(json::Value(std::move(rpc)));
         std::string resp = call_admin_pipe_with_uac(payload);
         crypto::secure_zero_str(payload);

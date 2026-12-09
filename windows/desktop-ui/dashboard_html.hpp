@@ -198,7 +198,7 @@ inline constexpr const char* DASHBOARD_HTML = R"HTML(<!DOCTYPE html>
       <div class="row"><span class="k">LAN Endpoints</span><span class="v" id="valLanIps">—</span></div>
 
       <label for="relayUrl">Internet Relay WebSocket URL (for unlocking over 4G/5G/external Wi-Fi)</label>
-      <input id="relayUrl" type="text" placeholder="wss://your-pulsekey-relay.onrender.com"/>
+      <input id="relayUrl" type="text" placeholder="wss://pulsekey-relay.onrender.com"/>
       <label class="check">
         <input id="chkAutoLid" type="checkbox" checked/>
         Auto-prompt phone when laptop lid opens or lock screen wakes
@@ -281,7 +281,7 @@ async function refreshStatus() {
 
     if (!cfgLoadedOnce && s.serviceRunning) {
       cfgLoadedOnce = true;
-      document.getElementById('relayUrl').value = s.relayUrl || '';
+      document.getElementById('relayUrl').value = s.relayUrl || 'wss://pulsekey-relay.onrender.com';
       document.getElementById('chkAutoLid').checked = s.autoPromptOnLid !== false;
       document.getElementById('chkCredUi').checked = !!s.enableCredUi;
     }
@@ -324,8 +324,18 @@ async function doUninstall() {
   refreshStatus();
 }
 
+function normalizeRelayInput() {
+  let relayUrl = document.getElementById('relayUrl').value.trim();
+  if (relayUrl.startsWith('https://')) relayUrl = 'wss://' + relayUrl.slice(8);
+  else if (relayUrl.startsWith('http://')) relayUrl = 'ws://' + relayUrl.slice(7);
+  else if (relayUrl && !relayUrl.startsWith('wss://') && !relayUrl.startsWith('ws://')) relayUrl = 'wss://' + relayUrl;
+  relayUrl = relayUrl.replace(/\/+$/, '');
+  document.getElementById('relayUrl').value = relayUrl;
+  return relayUrl;
+}
+
 async function saveConfig() {
-  const relayUrl = document.getElementById('relayUrl').value.trim();
+  const relayUrl = normalizeRelayInput();
   const autoPromptOnLid = document.getElementById('chkAutoLid').checked;
   const enableCredUi = document.getElementById('chkCredUi').checked;
   const r = await api('/api/config', { relayUrl, autoPromptOnLid, enableCredUi });
@@ -339,25 +349,42 @@ async function startPairing() {
     showMsg('pairMsg', 'Please enter your Windows password.', true);
     return;
   }
+  const relayUrl = normalizeRelayInput();
   const btn = document.getElementById('btnStartPair');
   btn.disabled = true;
   showMsg('pairMsg', 'Verifying Windows password & starting pairing session...', false);
   try {
-    const r = await api('/api/pair/start', { password });
+    const r = await api('/api/pair/start', { password, relayUrl });
     document.getElementById('winPass').value = '';
     if (!r.ok) {
       showMsg('pairMsg', r.error || 'Pairing failed', true);
       return;
     }
     currentPairUri = r.pairUri;
-    qrExpireAt = Date.now() + (r.expiresInSec || 180) * 1000;
+    qrExpireAt = Date.now() + (r.expiresInSec || 600) * 1000;
     document.getElementById('qrUriText').textContent = currentPairUri;
     document.getElementById('qrTarget').innerHTML = renderQrSvg(currentPairUri, 240);
     document.getElementById('qrBox').style.display = 'block';
+    updateQrCountdown();
     showMsg('pairMsg', 'QR Code ready! Scan with your Android PulseKey app.', false);
   } finally {
     btn.disabled = false;
   }
+}
+
+function updateQrCountdown() {
+  if (!currentPairUri) return;
+  const leftMs = qrExpireAt - Date.now();
+  if (leftMs <= 0) {
+    currentPairUri = '';
+    document.getElementById('qrBox').style.display = 'none';
+    showMsg('pairMsg', 'QR code expired. Enter your Windows password and generate a new QR code.', true);
+    return;
+  }
+  const leftSec = Math.ceil(leftMs / 1000);
+  const mins = Math.floor(leftSec / 60);
+  const secs = String(leftSec % 60).padStart(2, '0');
+  document.getElementById('qrTimer').textContent = `${mins}:${secs}`;
 }
 
 async function unpairPhone() {
@@ -381,11 +408,8 @@ function copyPairUri() {
 
 setInterval(() => {
   refreshStatus();
-  if (currentPairUri && qrExpireAt > Date.now()) {
-    const left = Math.ceil((qrExpireAt - Date.now()) / 1000);
-    document.getElementById('qrTimer').textContent = left + 's';
-  }
-}, 1500);
+  updateQrCountdown();
+}, 1000);
 refreshStatus();
 
 // ---- Self-contained QR Code Encoder (Byte Mode, ECC Level L, Versions 1..20) ----

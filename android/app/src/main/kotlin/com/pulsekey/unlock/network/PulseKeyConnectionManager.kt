@@ -34,6 +34,7 @@ import java.net.NetworkInterface
 import java.util.Collections
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
 
 data class QrPairPayload(
@@ -268,6 +269,7 @@ object PulseKeyConnectionManager {
             }.toString()
 
             val confirmed = AtomicBoolean(false)
+            val fatalError = AtomicReference<String?>(null)
             val sockets = Collections.synchronizedList(mutableListOf<WebSocket>())
 
             fun finishSuccess() {
@@ -279,7 +281,7 @@ object PulseKeyConnectionManager {
                     lanIps = qr.lanIps,
                     lanPort = qr.lanPort,
                     udpPort = qr.udpPort,
-                    relayUrl = qr.relayUrl,
+                    relayUrl = PairingStore.normalizeRelayUrl(qr.relayUrl),
                     wrappedKUnlockIvB64 = wrappedBlob.ivB64,
                     wrappedKUnlockCtB64 = wrappedBlob.ctB64,
                     usesStrongBioCrypto = wrappedBlob.usesStrongBioCrypto
@@ -291,6 +293,7 @@ object PulseKeyConnectionManager {
             }
 
             fun openPairSocket(url: String, isRelay: Boolean) {
+                PairingStore.appendLog("Pairing via ${if (isRelay) "Relay" else url}...")
                 val req = Request.Builder().url(url).build()
                 val ws = client.newWebSocket(req, object : WebSocketListener() {
                     override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -308,11 +311,22 @@ object PulseKeyConnectionManager {
 
                     override fun onMessage(webSocket: WebSocket, text: String) {
                         val obj = runCatching { JSONObject(text) }.getOrNull() ?: return
-                        if (obj.optString("type") == "PAIR_CONFIRMED" &&
-                            obj.optString("pcId") == qr.pcId
-                        ) {
-                            finishSuccess()
+                        when (obj.optString("type")) {
+                            "PAIR_CONFIRMED" -> {
+                                if (obj.optString("pcId") == qr.pcId) {
+                                    finishSuccess()
+                                }
+                            }
+                            "PAIR_ERROR" -> {
+                                val reason = obj.optString("error", "Laptop rejected pairing session.")
+                                PairingStore.appendLog("PAIR_ERROR: $reason")
+                                fatalError.set(reason)
+                            }
                         }
+                    }
+
+                    override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                        PairingStore.appendLog("Pair socket failed ($url): ${t.message}")
                     }
                 })
                 sockets.add(ws)
@@ -324,23 +338,19 @@ object PulseKeyConnectionManager {
             allLanIps.forEach { ip ->
                 openPairSocket("ws://$ip:${qr.lanPort}", isRelay = false)
             }
-            if (qr.relayUrl.isNotBlank()) {
-                openPairSocket(qr.relayUrl, isRelay = true)
+            val normRelay = PairingStore.normalizeRelayUrl(qr.relayUrl)
+            if (normRelay.isNotBlank()) {
+                openPairSocket(normRelay, isRelay = true)
             }
 
             val deadline = System.currentTimeMillis() + 15_000L
-            while (!confirmed.get() && System.currentTimeMillis() < deadline) {
+            while (!confirmed.get() && fatalError.get() == null && System.currentTimeMillis() < deadline) {
                 delay(150)
             }
             if (!confirmed.get()) {
-                sockets.forEach { runCatching { it.close(1000, "timeout") } }
-                onFinished(
-                    Result.failure(
-                        IllegalStateException(
-                            "Pairing timed out. Ensure phone and laptop share Wi-Fi OR both have Internet Relay URL configured."
-                        )
-                    )
-                )
+                sockets.forEach { runCatching { it.close(1000, "done") } }
+                val msg = fatalError.get() ?: "Pairing timed out. Ensure phone & laptop share Wi-Fi or both use Internet Relay."
+                onFinished(Result.failure(IllegalStateException(msg)))
             }
         }
     }
