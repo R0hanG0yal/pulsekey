@@ -1,5 +1,6 @@
 package com.pulsekey.unlock.service
 
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -14,6 +15,7 @@ import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import com.pulsekey.unlock.data.IncomingChallenge
 import com.pulsekey.unlock.data.PairingStore
@@ -151,36 +153,48 @@ class PulseKeyListenerService : Service() {
             addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
             )
             putExtra("requestId", challenge.requestId)
         }
 
-        val fullScreenPi = PendingIntent.getActivity(
-            this,
-            challenge.requestId.hashCode(),
-            unlockIntent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
+        val canOverlay = Settings.canDrawOverlays(this)
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        val directLaunched = if (canOverlay || !pm.isInteractive || km.isKeyguardLocked) {
+            runCatching {
+                startActivity(unlockIntent)
+                true
+            }.getOrDefault(false)
+        } else {
+            false
+        }
 
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val notif = NotificationCompat.Builder(this, CHANNEL_UNLOCK)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
-            .setContentTitle("Unlock ${challenge.pcName}?")
-            .setContentText("${challenge.reason} (${challenge.viaTransport}) — Touch fingerprint to unlock")
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_CALL)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setAutoCancel(true)
-            .setTimeoutAfter(75_000L)
-            .setFullScreenIntent(fullScreenPi, true)
-            .setContentIntent(fullScreenPi)
-            .build()
+        // Only keep/post high-priority full-screen notification if overlay wasn't available to launch directly when awake
+        if (!directLaunched || !pm.isInteractive || km.isKeyguardLocked) {
+            val fullScreenPi = PendingIntent.getActivity(
+                this,
+                challenge.requestId.hashCode(),
+                unlockIntent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
 
-        nm.notify(NOTIF_UNLOCK_ID, notif)
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val notif = NotificationCompat.Builder(this, CHANNEL_UNLOCK)
+                .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+                .setContentTitle("${challenge.pcName} — Trying to unlock")
+                .setContentText("Tap to scan fingerprint (${challenge.viaTransport})")
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setCategory(NotificationCompat.CATEGORY_CALL)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setAutoCancel(true)
+                .setTimeoutAfter(75_000L)
+                .setFullScreenIntent(fullScreenPi, true)
+                .setContentIntent(fullScreenPi)
+                .build()
 
-        // Also attempt direct launch in case screen is already awake / app holds exemption
-        runCatching { startActivity(unlockIntent) }
+            nm.notify(NOTIF_UNLOCK_ID, notif)
+        }
     }
 
     @Suppress("DEPRECATION")

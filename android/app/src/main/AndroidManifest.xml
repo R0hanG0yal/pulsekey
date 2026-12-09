@@ -15,6 +15,7 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -47,6 +48,7 @@
             android:launchMode="singleTask"
             android:showOnLockScreen="true"
             android:showWhenLocked="true"
+            android:theme="@style/Theme.PulseKey.AirPodsSheet"
             android:turnScreenOn="true" />
 
         <activity

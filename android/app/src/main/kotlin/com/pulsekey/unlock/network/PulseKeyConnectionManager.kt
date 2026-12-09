@@ -161,8 +161,10 @@ object PulseKeyConnectionManager {
 
         if (running.compareAndSet(false, true)) {
             registerNetworkCallback(context.applicationContext)
+            restartLoops()
+        } else if (relayJob?.isActive != true && lanJob?.isActive != true) {
+            restartLoops()
         }
-        restartLoops()
     }
 
     fun restartLoops() {

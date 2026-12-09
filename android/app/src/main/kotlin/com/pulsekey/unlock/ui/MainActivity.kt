@@ -44,8 +44,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,6 +62,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import com.pulsekey.unlock.crypto.KeystoreVault
@@ -463,30 +468,65 @@ private fun PermissionsCard(
     onDisableBatteryOpt: () -> Unit
 ) {
     val ctx = LocalContext.current
-    val notifOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
-    } else true
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var resumeTick by remember { mutableIntStateOf(0) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                resumeTick++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
-    val fullScreenOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.canUseFullScreenIntent()
-    } else true
+    val notifOk = remember(resumeTick) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        } else true
+    }
 
-    val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
-    val batteryUnrestricted = pm.isIgnoringBatteryOptimizations(ctx.packageName)
+    val fullScreenOk = remember(resumeTick) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.canUseFullScreenIntent()
+        } else true
+    }
+
+    val overlayOk = remember(resumeTick) {
+        Settings.canDrawOverlays(ctx)
+    }
+
+    val batteryUnrestricted = remember(resumeTick) {
+        val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+        pm.isIgnoringBatteryOptimizations(ctx.packageName)
+    }
     var xiaomiDismissed by remember { mutableStateOf(PairingStore.isXiaomiHintDismissed(ctx)) }
     val isXiaomi = !xiaomiDismissed && (Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) ||
         Build.MANUFACTURER.equals("Redmi", ignoreCase = true) ||
         Build.MANUFACTURER.equals("POCO", ignoreCase = true))
 
-    if (notifOk && fullScreenOk && batteryUnrestricted && !isXiaomi) return
+    if (notifOk && fullScreenOk && overlayOk && batteryUnrestricted && !isXiaomi) return
 
-    CardBox("Required for Lock-Screen Popups Over Internet") {
+    CardBox("Required for Lock-Screen & AirPods-Style Popups") {
         if (!notifOk) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Notifications permission", color = AmberWarn, fontSize = 13.sp)
                 TextButton(onClick = onRequestNotif) { Text("Allow", color = CyanAccent) }
+            }
+        }
+        if (!overlayOk) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Popup sheet over other apps (AirPods-style)", color = AmberWarn, fontSize = 13.sp)
+                    Text("Opens fingerprint sheet immediately without tapping notification", color = TextMuted, fontSize = 11.sp)
+                }
+                TextButton(onClick = {
+                    runCatching {
+                        ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}")))
+                    }
+                }) { Text("Allow", color = CyanAccent) }
             }
         }
         if (!fullScreenOk) {
