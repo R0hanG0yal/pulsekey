@@ -55,7 +55,8 @@ data class ConnectionUiState(
     val relayConnected: Boolean = false,
     val pcOnlineOnRelay: Boolean = false,
     val activeChallenge: IncomingChallenge? = null,
-    val logs: List<String> = emptyList()
+    val logs: List<String> = emptyList(),
+    val darkTheme: Boolean = true
 )
 
 object PairingStore {
@@ -66,6 +67,19 @@ object PairingStore {
     private const val KEY_PHONE_PRIV_CT = "phone_priv_ct"
     private const val KEY_LAPTOP_JSON = "laptop_json"
     private const val KEY_XIAOMI_HINT_DISMISSED = "xiaomi_hint_dismissed"
+    private const val KEY_DARK_THEME = "dark_theme"
+
+    fun isDarkTheme(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_DARK_THEME, true)
+
+    fun setDarkTheme(context: Context, dark: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_DARK_THEME, dark)
+            .apply()
+        _state.value = _state.value.copy(darkTheme = dark)
+    }
 
     fun isXiaomiHintDismissed(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -94,8 +108,11 @@ object PairingStore {
 
     @Synchronized
     fun init(context: Context) {
-        if (_state.value.pairedLaptop == null) {
-            _state.value = _state.value.copy(pairedLaptop = loadLaptop(context))
+        val dark = isDarkTheme(context)
+        val cur = _state.value
+        val laptop = cur.pairedLaptop ?: loadLaptop(context)
+        if (cur.pairedLaptop != laptop || cur.darkTheme != dark) {
+            _state.value = cur.copy(pairedLaptop = laptop, darkTheme = dark)
         }
     }
 

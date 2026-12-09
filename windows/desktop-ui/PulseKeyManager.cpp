@@ -15,6 +15,7 @@
 #include "dashboard_html.hpp"
 
 #include <atomic>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <mutex>
@@ -418,6 +419,53 @@ void send_http_response(SOCKET s, int code, const std::string& content_type, con
     }
 }
 
+void append_system_metrics(json::Object& out) {
+    MEMORYSTATUSEX mem{};
+    mem.dwLength = sizeof(mem);
+    if (GlobalMemoryStatusEx(&mem)) {
+        double total_gb = static_cast<double>(mem.ullTotalPhys) / (1024.0 * 1024.0 * 1024.0);
+        double used_gb = static_cast<double>(mem.ullTotalPhys - mem.ullAvailPhys) / (1024.0 * 1024.0 * 1024.0);
+        char buf1[32], buf2[32];
+        std::snprintf(buf1, sizeof(buf1), "%.1f GB", used_gb);
+        std::snprintf(buf2, sizeof(buf2), "of %.0f GB", total_gb);
+        out["ramUsedLabel"] = std::string(buf1);
+        out["ramTotalLabel"] = std::string(buf2);
+        out["ramPct"] = static_cast<int64_t>(mem.dwMemoryLoad);
+    }
+
+    SYSTEM_POWER_STATUS sps{};
+    if (GetSystemPowerStatus(&sps)) {
+        if (sps.BatteryLifePercent <= 100) {
+            out["batteryPct"] = static_cast<int64_t>(sps.BatteryLifePercent);
+        }
+        out["acOnline"] = (sps.ACLineStatus == 1);
+    }
+
+    FILETIME ft_idle{}, ft_kernel{}, ft_user{};
+    if (GetSystemTimes(&ft_idle, &ft_kernel, &ft_user)) {
+        auto to_u64 = [](const FILETIME& ft) -> uint64_t {
+            return (static_cast<uint64_t>(ft.dwHighDateTime) << 32) | ft.dwLowDateTime;
+        };
+        static std::mutex cpu_mu;
+        static uint64_t prev_idle = 0, prev_total = 0;
+        static int last_cpu = 4;
+        uint64_t idle = to_u64(ft_idle);
+        uint64_t total = to_u64(ft_kernel) + to_u64(ft_user);
+        std::lock_guard<std::mutex> lk(cpu_mu);
+        if (prev_total > 0 && total > prev_total) {
+            uint64_t dt = total - prev_total;
+            uint64_t di = (idle >= prev_idle) ? (idle - prev_idle) : 0;
+            int pct = static_cast<int>(100ULL - (di * 100ULL) / dt);
+            if (pct < 0) pct = 0;
+            if (pct > 100) pct = 100;
+            last_cpu = pct;
+        }
+        prev_idle = idle;
+        prev_total = total;
+        out["cpuPct"] = static_cast<int64_t>(last_cpu);
+    }
+}
+
 std::string handle_api_request(const std::string& method, const std::string& path, const std::string& body) {
     if (method == "GET" && path == "/api/status") {
         std::string rpc_resp;
@@ -430,6 +478,7 @@ std::string handle_api_request(const std::string& method, const std::string& pat
         }
         out["serviceRunning"] = is_service_running();
         out["credProviderRegistered"] = is_cred_provider_registered();
+        append_system_metrics(out);
         if (auto u = vault::get_current_interactive_user()) {
             json::Object uo;
             uo["domain"] = u->domain;
@@ -516,6 +565,13 @@ std::string handle_api_request(const std::string& method, const std::string& pat
             return resp;
         }
         return R"({"ok":false,"error":"PulseKeyService is not running"})";
+    }
+
+    if (method == "POST" && path == "/api/lock-pc") {
+        if (LockWorkStation()) {
+            return R"({"ok":true})";
+        }
+        return R"({"ok":false,"error":"LockWorkStation failed"})";
     }
 
     return R"({"ok":false,"error":"Not found"})";

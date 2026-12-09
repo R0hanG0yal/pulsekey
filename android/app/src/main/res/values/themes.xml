@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.PulseKey" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#080D1A</item>
-        <item name="android:statusBarColor">#080D1A</item>
-        <item name="android:navigationBarColor">#080D1A</item>
+        <item name="android:windowBackground">#09090B</item>
+        <item name="android:statusBarColor">#09090B</item>
+        <item name="android:navigationBarColor">#09090B</item>
     </style>
 
     <style name="Theme.PulseKey.AirPodsSheet" parent="android:Theme.Material.NoActionBar">
@@ -12,7 +12,7 @@
         <item name="android:colorBackgroundCacheHint">@null</item>
         <item name="android:windowContentOverlay">@null</item>
         <item name="android:backgroundDimEnabled">true</item>
-        <item name="android:backgroundDimAmount">0.58</item>
+        <item name="android:backgroundDimAmount">0.56</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>

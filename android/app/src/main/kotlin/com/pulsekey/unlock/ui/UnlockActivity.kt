@@ -31,7 +31,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -77,20 +76,13 @@ import com.pulsekey.unlock.data.IncomingChallenge
 import com.pulsekey.unlock.data.PairingStore
 import com.pulsekey.unlock.network.PulseKeyConnectionManager
 import com.pulsekey.unlock.service.PulseKeyListenerService
-import com.pulsekey.unlock.ui.theme.BgDark
-import com.pulsekey.unlock.ui.theme.CardBorder
-import com.pulsekey.unlock.ui.theme.CardDark
-import com.pulsekey.unlock.ui.theme.CyanAccent
-import com.pulsekey.unlock.ui.theme.GreenOk
+import com.pulsekey.unlock.ui.theme.LocalPulsePalette
 import com.pulsekey.unlock.ui.theme.PulseKeyTheme
-import com.pulsekey.unlock.ui.theme.RoseErr
-import com.pulsekey.unlock.ui.theme.TextMuted
-import com.pulsekey.unlock.ui.theme.TextPrimary
 import kotlinx.coroutines.delay
 
 class UnlockActivity : FragmentActivity() {
 
-    private var statusMessage by mutableStateOf("Touch fingerprint sensor to unlock laptop")
+    private var statusMessage by mutableStateOf("Touch fingerprint sensor to unlock")
     private var completed by mutableStateOf(false)
     private var autoPromptAttemptedForId: String? = null
     private var promptInFlight = false
@@ -110,6 +102,7 @@ class UnlockActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PairingStore.init(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
@@ -135,10 +128,10 @@ class UnlockActivity : FragmentActivity() {
         }
 
         setContent {
-            PulseKeyTheme {
-                val state by PairingStore.state.collectAsState()
+            val state by PairingStore.state.collectAsState()
+            PulseKeyTheme(darkTheme = state.darkTheme) {
                 val challenge = state.activeChallenge
-                var secondsLeft by rememberCountdown(challenge)
+                val secondsLeft by rememberCountdown(challenge)
 
                 LaunchedEffect(challenge) {
                     if (challenge == null && !completed) {
@@ -176,7 +169,7 @@ class UnlockActivity : FragmentActivity() {
         completed = false
         promptInFlight = false
         autoPromptAttemptedForId = null
-        statusMessage = "Touch fingerprint sensor to unlock laptop"
+        statusMessage = "Touch fingerprint sensor to unlock"
         PulseKeyListenerService.dismissUnlockNotification(this)
     }
 
@@ -251,7 +244,7 @@ class UnlockActivity : FragmentActivity() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     promptInFlight = false
                     completed = true
-                    statusMessage = "Fingerprint verified! Unlocking ${challenge.pcName}..."
+                    statusMessage = "Verified — unlocking ${challenge.pcName}..."
                     PulseKeyListenerService.dismissUnlockNotification(this@UnlockActivity)
 
                     try {
@@ -272,8 +265,8 @@ class UnlockActivity : FragmentActivity() {
                             kUnlock,
                             approve = true
                         )
-                        statusMessage = "Unlocked ${challenge.pcName}!"
-                        mainHandler.postDelayed({ finishAndRemoveTaskSafe() }, 1300L)
+                        statusMessage = "Unlocked ${challenge.pcName}"
+                        mainHandler.postDelayed({ finishAndRemoveTaskSafe() }, 1200L)
                     } catch (e: Exception) {
                         completed = false
                         statusMessage = "Keystore unlock error (${e.message}). Please re-pair in app."
@@ -359,15 +352,16 @@ private fun UnlockScreen(
     onScanClick: () -> Unit,
     onDenyClick: () -> Unit
 ) {
+    val c = LocalPulsePalette.current
     var sheetVisible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { sheetVisible = true }
 
-    val pulseTransition = rememberInfiniteTransition(label = "haloPulse")
+    val pulseTransition = rememberInfiniteTransition(label = "applePulse")
     val pulseScale by pulseTransition.animateFloat(
         initialValue = 1.0f,
         targetValue = 1.12f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 1250, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "pulseScale"
@@ -376,7 +370,7 @@ private fun UnlockScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.25f))
+            .background(Color.Black.copy(alpha = if (c.isDark) 0.42f else 0.28f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -405,29 +399,24 @@ private fun UnlockScreen(
                         indication = null,
                         onClick = {}
                     ),
-                shape = RoundedCornerShape(30.dp),
-                color = Color(0xFF121926),
-                tonalElevation = 10.dp,
+                shape = RoundedCornerShape(32.dp),
+                color = c.surface,
                 shadowElevation = 24.dp
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, Color(0xFF28364D), RoundedCornerShape(30.dp))
+                        .border(1.dp, c.border, RoundedCornerShape(32.dp))
                         .padding(horizontal = 22.dp, vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Box(
                             modifier = Modifier
                                 .width(38.dp)
                                 .height(4.dp)
                                 .clip(RoundedCornerShape(99.dp))
-                                .background(Color(0xFF3A4963))
+                                .background(c.borderStrong)
                         )
                         IconButton(
                             onClick = onDenyClick,
@@ -436,13 +425,13 @@ private fun UnlockScreen(
                                 .align(Alignment.CenterEnd)
                                 .size(32.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF1E283A))
+                                .background(c.surface2)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Close",
-                                tint = TextMuted,
-                                modifier = Modifier.size(18.dp)
+                                tint = c.textMuted,
+                                modifier = Modifier.size(17.dp)
                             )
                         }
                     }
@@ -450,34 +439,34 @@ private fun UnlockScreen(
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = challenge?.pcName ?: "Windows Laptop",
-                        fontSize = 24.sp,
+                        fontSize = 23.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
+                        color = c.textPrimary,
                         textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = if (completed) "Laptop unlocked!" else "Trying to unlock your laptop",
+                        text = if (completed) "Unlocked" else "Trying to unlock your laptop",
                         fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (completed) GreenOk else CyanAccent,
+                        fontWeight = FontWeight.Medium,
+                        color = if (completed) c.green else c.textMuted,
                         textAlign = TextAlign.Center
                     )
 
                     if (challenge != null) {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(9.dp))
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(99.dp))
-                                .background(Color(0xFF1A2435))
-                                .border(1.dp, CardBorder, RoundedCornerShape(99.dp))
+                                .background(c.surface2)
+                                .border(1.dp, c.border, RoundedCornerShape(99.dp))
                                 .padding(horizontal = 12.dp, vertical = 4.dp)
                         ) {
                             val acct = if (challenge.username.isNotBlank()) " • ${challenge.username}" else ""
                             Text(
                                 text = "${challenge.reason} • ${challenge.viaTransport}$acct • ${secondsLeft}s",
                                 fontSize = 11.5.sp,
-                                color = TextMuted
+                                color = c.textMuted
                             )
                         }
                     }
@@ -487,7 +476,7 @@ private fun UnlockScreen(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(114.dp)
+                            .size(112.dp)
                             .clickable(enabled = !completed && challenge != null) { onScanClick() }
                     ) {
                         Box(
@@ -496,18 +485,18 @@ private fun UnlockScreen(
                                 .scale(if (completed) 1f else pulseScale)
                                 .clip(CircleShape)
                                 .background(
-                                    if (completed) GreenOk.copy(alpha = 0.14f)
-                                    else CyanAccent.copy(alpha = 0.12f)
+                                    if (completed) c.green.copy(alpha = 0.14f)
+                                    else c.textPrimary.copy(alpha = 0.06f)
                                 )
                         )
                         Box(
                             modifier = Modifier
-                                .size(84.dp)
+                                .size(82.dp)
                                 .clip(CircleShape)
-                                .background(CardDark)
+                                .background(c.surface2)
                                 .border(
-                                    2.dp,
-                                    if (completed) GreenOk else CyanAccent,
+                                    1.5.dp,
+                                    if (completed) c.green else c.borderStrong,
                                     CircleShape
                                 ),
                             contentAlignment = Alignment.Center
@@ -515,8 +504,8 @@ private fun UnlockScreen(
                             Icon(
                                 imageVector = Icons.Default.Fingerprint,
                                 contentDescription = "Fingerprint",
-                                tint = if (completed) GreenOk else CyanAccent,
-                                modifier = Modifier.size(48.dp)
+                                tint = if (completed) c.green else c.textPrimary,
+                                modifier = Modifier.size(44.dp)
                             )
                         }
                         Box(
@@ -525,15 +514,15 @@ private fun UnlockScreen(
                                 .padding(4.dp)
                                 .size(30.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF172234))
-                                .border(1.dp, Color(0xFF334461), CircleShape),
+                                .background(c.surface)
+                                .border(1.dp, c.borderStrong, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.LaptopWindows,
                                 contentDescription = null,
-                                tint = if (completed) GreenOk else CyanAccent,
-                                modifier = Modifier.size(16.dp)
+                                tint = if (completed) c.green else c.textPrimary,
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     }
@@ -541,9 +530,9 @@ private fun UnlockScreen(
                     Spacer(Modifier.height(14.dp))
                     Text(
                         text = statusMessage,
-                        fontSize = 14.sp,
+                        fontSize = 13.5.sp,
                         fontWeight = FontWeight.Medium,
-                        color = TextPrimary,
+                        color = c.textPrimary,
                         textAlign = TextAlign.Center
                     )
 
@@ -554,10 +543,10 @@ private fun UnlockScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(99.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (completed) GreenOk else CyanAccent,
-                            contentColor = Color(0xFF04131B)
+                            containerColor = if (completed) c.green else c.priBtnBg,
+                            contentColor = if (completed) Color.White else c.priBtnFg
                         )
                     ) {
                         Icon(
@@ -568,8 +557,8 @@ private fun UnlockScreen(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = if (completed) "Unlocked" else "Unlock with Fingerprint",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
 
@@ -581,13 +570,13 @@ private fun UnlockScreen(
                         ) {
                             Text(
                                 text = "Not Now",
-                                color = RoseErr,
+                                color = c.textMuted,
                                 fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.Medium
                             )
                         }
                     } else {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(6.dp))
                     }
                 }
             }
